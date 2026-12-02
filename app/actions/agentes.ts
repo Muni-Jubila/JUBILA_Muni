@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache'
 import type { JubilacionRecord, RenovProvisoria, TrazabilidadEntry } from '@/lib/jubilaciones-data'
 import { requireAuthenticatedSession } from '@/lib/auth-session'
 import { calcEdadActual } from '@/lib/bulk-sync/resolvers'
-import { calcAntiguedadRecibo, noCumpleAportesEdadAvanzada } from '@/utils/calculosPrevisionales'
+import { calcAntiguedadRecibo, calcEdadEnFecha, noCumpleAportesEdadAvanzada } from '@/utils/calculosPrevisionales'
 import { logServerError } from '@/lib/safe-error'
 import { composeFullName, splitNombreCompleto } from '@/lib/format-utils'
 
@@ -746,6 +746,31 @@ export async function updateJubila(
       },
     })
 
+    // La fecha estimada de jubilación se edita desde el bloque Datos Personales:
+    // se persiste en el agente y se recalcula la edad estimada a esa fecha.
+    if (data.fechaEstimadaJubilacionOrdinaria !== undefined) {
+      const actual = await prisma.jUBILA.findUnique({
+        where: { ID_JUBILA: jubilaId },
+        select: {
+          ID_AGENTE: true,
+          DATOS_PERSONALES_AGENTE_JUBILA: { select: { FECHA_NACIMIENTO: true } },
+        },
+      })
+      if (actual) {
+        const fecha = strToDate(data.fechaEstimadaJubilacionOrdinaria ?? '')
+        const nacimiento = actual.DATOS_PERSONALES_AGENTE_JUBILA?.FECHA_NACIMIENTO
+        await prisma.dATOS_PERSONALES_AGENTE_JUBILA.update({
+          where: { ID_DATOS_PERSONALES_AGENTE_JUBILA: actual.ID_AGENTE },
+          data: {
+            FECHA_ESTIMADA_JUBILACI_N_ORDINARIA: fecha,
+            EDAD_ESTIMACION_JUBILACION: fecha && nacimiento ? calcEdadEnFecha(new Date(nacimiento), fecha) : null,
+            FECHA_ULTIMA_MODIFICACION: new Date(),
+            USUARIO_ULTIMA_MODIFICACION: usuarioId,
+          },
+        })
+      }
+    }
+
     // Actualizar renovaciones si fueron modificadas
     if (data.renovaciones) {
       // Eliminar las existentes y recrear
@@ -1169,6 +1194,10 @@ export async function getAgentesProxJubilacion(fechaDesde?: string, fechaHasta?:
       where: {
         ESTADO_ACTIVO: true,
         BIT_BORRADO: false,
+        // Excluir agentes que ya tienen notificación del Art. 43 (ya fueron notificados/avanzaron)
+        JUBILA: {
+          none: { NOTIFICACION_ARTICULO_CUARENTAYTRES: { not: null } },
+        },
         FECHA_ESTIMADA_JUBILACI_N_ORDINARIA: {
           gte: inicio,
           lte: fin,
@@ -1401,6 +1430,9 @@ export async function getCantidadProxJubilar(): Promise<number> {
       where: {
         ESTADO_ACTIVO: true,
         BIT_BORRADO: false,
+        JUBILA: {
+          none: { NOTIFICACION_ARTICULO_CUARENTAYTRES: { not: null } },
+        },
         FECHA_ESTIMADA_JUBILACI_N_ORDINARIA: {
           gte: hace30Dias,
           lte: en30Dias,

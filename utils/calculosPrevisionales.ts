@@ -110,55 +110,29 @@ export function calcAntiguedadRecibo(
 // B. Antiguedad Licencias (corte al 31/12/2025 + factor excedente)
 // ---------------------------------------------------------------------------
 
-/** Fecha de corte para el cálculo de Antigüedad Licencias */
-const CORTE_LICENCIAS = new Date(Date.UTC(2025, 11, 31)) // 31/12/2025 UTC
+/**
+ * Fecha de corte para la antigüedad al 31/12: siempre el 31/12 del año anterior.
+ */
+export function getCorteLicencias(hoy: Date = new Date()): Date {
+  return new Date(Date.UTC(hoy.getUTCFullYear() - 1, 11, 31))
+}
 
 /**
- * Calcula la antigüedad con corte estricto al 31/12/2025.
- *
- * Regla de excedente: si se proporciona `fechaJubilacion` y ésta es anterior
- * al corte, los días entre `fechaJubilacion` y el corte (31/12/2025) se
- * cuentan al 50% (/ 2).
+ * Calcula la antigüedad al 31/12: suma los días de carrera administrativa
+ * hasta el 31/12 del año anterior, sin factores adicionales.
  *
  * Reglas de corte:
  *   1. Si FECHA_ALTA es null → la fase se ignora.
- *   2. Si FECHA_ALTA >= 01/01/2026 → la fase se ignora.
- *   3. El límite máximo para cualquier fase es 31/12/2025.
+ *   2. Las fases que empiezan después del corte no se computan.
+ *   3. El límite máximo para cualquier fase es el 31/12 del año anterior.
  */
 export function calcAntiguedadLicencias(
   fases: FaseCarrera[],
-  fechaJubilacion?: Date | null,
+  _fechaJubilacion?: Date | null,
 ): string {
   if (!fases || fases.length === 0) return '0 Años, 0 Meses, 0 Días'
 
-  const inicioAnio2026 = new Date(Date.UTC(2026, 0, 1)) // 01/01/2026 UTC
-  const intervalos = intervalosDeFases(
-    fases.filter((fase) => fase.FECHA_ALTA && new Date(fase.FECHA_ALTA) < inicioAnio2026),
-    CORTE_LICENCIAS,
-  )
-  let totalDias = 0
-  const fechaJubilacionMs = fechaJubilacion && fechaJubilacion < CORTE_LICENCIAS
-    ? Date.UTC(fechaJubilacion.getUTCFullYear(), fechaJubilacion.getUTCMonth(), fechaJubilacion.getUTCDate())
-    : null
-
-  for (const intervalo of intervalos) {
-    if (fechaJubilacionMs == null) {
-      totalDias += Math.floor((intervalo.fin - intervalo.inicio) / (1000 * 60 * 60 * 24))
-      continue
-    }
-
-    const finRegular = Math.min(intervalo.fin, fechaJubilacionMs)
-    if (intervalo.inicio < finRegular) {
-      totalDias += Math.floor((finRegular - intervalo.inicio) / (1000 * 60 * 60 * 24))
-    }
-    if (intervalo.fin > fechaJubilacionMs) {
-      const inicioExcedente = Math.max(intervalo.inicio, fechaJubilacionMs)
-      const diasExcedente = Math.floor((intervalo.fin - inicioExcedente) / (1000 * 60 * 60 * 24))
-      totalDias += Math.floor(diasExcedente / 2)
-    }
-  }
-
-  return formatDias(totalDias)
+  return formatDias(calcDiasAportes(fases, getCorteLicencias()))
 }
 
 // ---------------------------------------------------------------------------
@@ -250,8 +224,12 @@ export function noCumpleAportesEdadAvanzada(
 /**
  * Obtiene la primera fecha en que se cumplen edad y aportes del régimen.
  * Los aportes reales se computan solamente hasta la fecha en que se alcanza la
- * edad requerida. Desde allí, cada dos días de edad excedente compensan un día
- * faltante, sin sumar por separado nuevos días trabajados.
+ * edad requerida. Desde allí, cada año de exceso trabajado suma 1,5 años de
+ * aporte (1 año trabajado + 0,5 bonificado); por eso los días faltantes se
+ * cubren con 2/3 de tiempo de exceso.
+ *
+ * Ejemplo: 65 años y faltan 3 años de aporte → con 2 años de exceso se cubren
+ * (2 trabajados + 1 bonificado = 3).
  *
  * Regla de edad avanzada: si la fecha resultante supera el 70° cumpleaños del
  * agente, la estimación se trunca a la fecha en que cumple 70 años.
@@ -271,7 +249,8 @@ export function calcFechaEstimadaJubilacion(
   const aportesAlCumplirEdad = calcDiasAportes(fases, fechaEdadRequerida)
   const aportesFaltantes = Math.max(0, aportesRequeridos - aportesAlCumplirEdad)
 
-  const fechaCalculada = new Date(fechaEdadRequerida.getTime() + aportesFaltantes * 2 * MS_POR_DIA)
+  const diasExcedente = Math.round((aportesFaltantes * 2) / 3)
+  const fechaCalculada = new Date(fechaEdadRequerida.getTime() + diasExcedente * MS_POR_DIA)
   const fechaEdadAvanzada = addYearsUTC(new Date(fechaNacimiento), EDAD_AVANZADA)
 
   return fechaCalculada > fechaEdadAvanzada ? fechaEdadAvanzada : fechaCalculada

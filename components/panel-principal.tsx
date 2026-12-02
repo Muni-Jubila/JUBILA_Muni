@@ -70,6 +70,7 @@ function getRecordDateErrors(record: JubilacionRecord): { label: string; error: 
   }
 
   check(record.fechaNacimiento, 'Fecha de Nacimiento')
+  check(record.fechaEstimadaJubilacionOrdinaria, 'Fecha Estimada Jubilación')
   check(record.fBaja, 'Fecha Baja (Información Laboral)')
   check(record.fSolicitud, 'Fecha de Solicitud (Pasividad)')
   check(record.fEstimadaJOrd, 'Fecha Estimada Jubilación Ordinaria (Pasividad)')
@@ -142,6 +143,7 @@ function getRecordDiffs(initial: JubilacionRecord | null, current: JubilacionRec
   check('DATOS PERSONALES', 'Teléfono', 'telefono')
   check('DATOS PERSONALES', 'Correo Electrónico', 'correo')
   check('DATOS PERSONALES', 'Fecha de Nacimiento', 'fechaNacimiento')
+  check('DATOS PERSONALES', 'Fecha Estimada Jubilación', 'fechaEstimadaJubilacionOrdinaria')
   if (String(initial.estadoActivo) !== String(current.estadoActivo)) {
     diffs.push({
       section: 'DATOS PERSONALES',
@@ -655,6 +657,8 @@ export default function PanelPrincipal({ externalDni, onExternalDniConsumed }: P
   // Otorgamiento y Renovaciones siempre visible cuando hay registro seleccionado
   const showRenovaciones = true
   const extraBtns: BtnExtra[] = selected ? (BOTONES_POR_CAUSA_BAJA[selected.causaBaja] ?? []) : []
+  // Las causas PAV muestran sus informes en el bloque Pasividad, no en Información Laboral
+  const esCausaPav = selected ? ['7', '9', '10', '11'].includes(selected.causaBaja) : false
 
   // ── Generación de PDFs PAV ───────────────────────────────────────────────
   const [loadingPAV, setLoadingPAV] = useState<string | null>(null)
@@ -1572,14 +1576,16 @@ if (!selected.programa?.trim()) missing.push('• Programa')
                     placeholder="Ej: 65"
                     readOnly={true}
                   />
-                  {/* 13. Fecha Estimada Jubilación */}
+                  {/* 13. Fecha Estimada Jubilación (único campo editable al editar) */}
                   <FormField
                     label="Fecha Estimada Jubilación"
                     value={selected.fechaEstimadaJubilacionOrdinaria}
                     onChange={(v) => update('fechaEstimadaJubilacionOrdinaria', v)}
                     placeholder="dd/mm/aaaa"
                     className="col-span-2"
-                    readOnly={true}
+                    mask="date"
+                    readOnly={!isEditingJubila}
+                    forceTouched={forceTouchedDateErrors}
                   />
                 </div>
                 {selected.noCumpleAportesEdadAvanzada && (
@@ -1664,8 +1670,8 @@ if (!selected.programa?.trim()) missing.push('• Programa')
                     <Upload className="w-3.5 h-3.5" />
                     Cargar/Ver PDF/Imagen
                   </button>
-                  {/* Variables según causa de baja */}
-                  {extraBtns.map((btn) => (
+                  {/* Variables según causa de baja (las PAV van en Pasividad) */}
+                  {!esCausaPav && extraBtns.map((btn) => (
                     <button
                       key={btn.label}
                       type="button"
@@ -1822,6 +1828,24 @@ if (!selected.programa?.trim()) missing.push('• Programa')
                     }`}
                   />
                 </div>
+                {esCausaPav && extraBtns.length > 0 && (
+                  <div className="flex flex-wrap gap-2 pt-3 mt-1 border-t border-slate-100">
+                    {extraBtns.map((btn) => (
+                      <button
+                        key={btn.label}
+                        type="button"
+                        disabled={btn.action ? loadingPAV !== null : false}
+                        onClick={btn.action ? () => handlePAVGenerate(btn.action!) : undefined}
+                        className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#1e3a8a] hover:bg-[#172554] text-white transition disabled:opacity-50"
+                      >
+                        {btn.action && loadingPAV === btn.action
+                          ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          : <BtnIcon name={btn.icon} />}
+                        {btn.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </SectionCard>
 
               {/* ── Card 5: Notificaciones y Suspensiones ────────────────────── */}
