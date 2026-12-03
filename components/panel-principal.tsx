@@ -1305,9 +1305,9 @@ if (!selected.programa?.trim()) missing.push('• Programa')
                 <table className="w-full text-xs">
                   <thead className="sticky top-0 bg-slate-100 z-10">
                     <tr>
-                      <th className="px-3 py-2.5 text-left font-bold text-slate-600 uppercase tracking-wider w-28">DNI</th>
-                      <th className="px-3 py-2.5 text-left font-bold text-slate-600 uppercase tracking-wider">Apellido y Nombres</th>
-                      <th className="px-3 py-2.5 text-left font-bold text-slate-600 uppercase tracking-wider">Programa</th>
+                      <th className="px-3 py-2.5 text-left font-black text-slate-700 uppercase tracking-wider w-28">DNI</th>
+                      <th className="px-3 py-2.5 text-left font-black text-slate-700 uppercase tracking-wider">Apellido y Nombres</th>
+                      <th className="px-3 py-2.5 text-left font-black text-slate-700 uppercase tracking-wider">Programa</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -1478,7 +1478,7 @@ if (!selected.programa?.trim()) missing.push('• Programa')
                   )}
                   {/* 4. Teléfono (Solo números) + Botón WhatsApp */}
                   <div className="flex flex-col gap-1">
-                    <label className="text-[10px] font-bold text-slate-600 uppercase tracking-wider truncate">
+                    <label className="text-[10px] font-black text-slate-700 uppercase tracking-wider truncate">
                       Teléfono
                     </label>
                     <div className="flex gap-1">
@@ -1814,7 +1814,7 @@ if (!selected.programa?.trim()) missing.push('• Programa')
                   />
                 </div>
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] font-bold text-slate-600 uppercase tracking-wider">
+                  <label className="text-[10px] font-black text-slate-700 uppercase tracking-wider">
                     Observaciones
                   </label>
                   <textarea
@@ -1872,7 +1872,7 @@ if (!selected.programa?.trim()) missing.push('• Programa')
               {/* ── Card 6: Observaciones ────────────────────────────────────── */}
               <SectionCard title="Observaciones">
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] font-bold text-slate-600 uppercase tracking-wider">
+                  <label className="text-[10px] font-black text-slate-700 uppercase tracking-wider">
                     Observación
                   </label>
                   <textarea
