@@ -135,12 +135,12 @@ export function SelectField({ label, value, onChange, options, className, disabl
         )}
       >
         {placeholder && (
-          <option value="" disabled>
+          <option value="" disabled className="font-normal text-slate-400">
             {placeholder}
           </option>
         )}
         {options.map((opt) => (
-          <option key={opt.value} value={opt.value}>
+          <option key={opt.value} value={opt.value} className="font-semibold text-slate-900">
             {opt.label}
           </option>
         ))}

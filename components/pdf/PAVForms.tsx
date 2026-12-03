@@ -7,7 +7,10 @@ const styles = StyleSheet.create({
   page: {
     paddingTop: 32,
     paddingBottom: 38,
-    paddingHorizontal: 48,
+    // Margen izquierdo más amplio para hojas anilladas: la encuadernación
+    // ya no tapa el texto. El margen derecho se reduce para conservar ancho útil.
+    paddingLeft: 72,
+    paddingRight: 46,
     fontFamily: 'Helvetica',
     fontSize: 10,
     lineHeight: 1.4,
