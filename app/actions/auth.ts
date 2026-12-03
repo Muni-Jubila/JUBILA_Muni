@@ -1,6 +1,7 @@
 'use server'
 
 import { prisma } from '@/lib/prisma'
+import { withAuditContext } from '@/lib/auditoria'
 import { randomUUID } from 'crypto'
 import bcrypt from 'bcryptjs'
 import {
@@ -78,10 +79,12 @@ export async function loginUsuario(
     // La contraseña se reemplaza por un hash antes de finalizar el login.
     if (!tieneHashBcrypt) {
       const hash = await bcrypt.hash(contrasena, 12)
-      await prisma.uSUARIO.update({
-        where: { ID_USUARIO: usuario.ID_USUARIO },
-        data: { CONTRASENA_USUARIO: hash, DEBE_CAMBIAR_CONTRASENA: true },
-      })
+      await withAuditContext(usuario.ID_USUARIO, (tx) =>
+        tx.uSUARIO.update({
+          where: { ID_USUARIO: usuario.ID_USUARIO },
+          data: { CONTRASENA_USUARIO: hash, DEBE_CAMBIAR_CONTRASENA: true },
+        })
+      )
     }
 
     clearLoginFailures(username, clientAddress)
@@ -129,10 +132,12 @@ export async function changePassword(
       return { ok: false, error: 'La contraseña actual es incorrecta.' }
     }
     const hash = await bcrypt.hash(newPassword, 12)
-    await prisma.uSUARIO.update({
-      where: { ID_USUARIO: session.userId },
-      data: { CONTRASENA_USUARIO: hash, DEBE_CAMBIAR_CONTRASENA: false },
-    })
+    await withAuditContext(session.userId, (tx) =>
+      tx.uSUARIO.update({
+        where: { ID_USUARIO: session.userId },
+        data: { CONTRASENA_USUARIO: hash, DEBE_CAMBIAR_CONTRASENA: false },
+      })
+    )
     return { ok: true }
   } catch (error) {
     const errorId = randomUUID()

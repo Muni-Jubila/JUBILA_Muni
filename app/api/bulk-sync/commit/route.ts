@@ -26,6 +26,7 @@ import type {
   CaRowActualizada,
 } from '@/lib/bulk-sync/types'
 import { getAuthenticatedSession } from '@/lib/auth-session'
+import { getRequestAuditContext, setAuditContext } from '@/lib/auditoria'
 import {
   calcAntiguedadRecibo,
   calcAntiguedadLicencias,
@@ -153,11 +154,27 @@ export async function POST(request: NextRequest): Promise<NextResponse<CommitApi
     let caSinCambios = ca.sinCambios
     let caErrores = 0
 
+    const ipOrigen =
+      request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+      request.headers.get('x-real-ip')?.trim() ||
+      null
+
     // ── Transacción principal (forma arreglo) ───────────────────────────────
     // La forma arreglo $transaction([...]) envuelve TODAS las operaciones
     // (incluidas las $executeRaw) en UNA sola transacción real, con rollback
     // íntegro ante cualquier fallo. Funciona igual con SQL Server y PostgreSQL.
-    const operaciones: Prisma.PrismaPromise<unknown>[] = []
+    //
+    // El contexto de auditoría va PRIMERO: los triggers leen SESSION_CONTEXT
+    // en la misma conexión, por eso no puede ejecutarse en otra transacción.
+    const operaciones: Prisma.PrismaPromise<unknown>[] = [
+      prisma.$executeRaw(Prisma.sql`EXEC sys.sp_set_session_context @key = N'usuario_id', @value = ${session.userId}`),
+      prisma.$executeRaw(Prisma.sql`EXEC sys.sp_set_session_context @key = N'sistema', @value = N'JUBILA'`),
+    ]
+    if (ipOrigen) {
+      operaciones.push(
+        prisma.$executeRaw(Prisma.sql`EXEC sys.sp_set_session_context @key = N'ip', @value = ${ipOrigen}`),
+      )
+    }
         // ────────────────────────────────────────────────────────────────────
         // PASO 1: Insertar nuevos agentes en DATOS_PERSONALES_AGENTE_JUBILA
         // (batch: createMany en lugar de insert 1x1)
@@ -485,8 +502,12 @@ async function recalcularDerivadosDeTodosLosAgentes(usuarioId: number): Promise<
   // Una sentencia por lote, secuenciales: nunca hay más de 1 consulta en vuelo.
   // fechaEstimada usa doble CAST vía NVARCHAR: Prisma enlaza los NULL como INT
   // y SQL Server no permite CAST(INT AS DATE) (error 529); int→nvarchar→date sí.
+  const auditCtx = await getRequestAuditContext(usuarioId)
+
   for (const lote of chunk(filas, FILAS_SQL_RECALCULO)) {
-    await prisma.$executeRaw(Prisma.sql`
+    await prisma.$transaction(async (tx) => {
+      await setAuditContext(tx, auditCtx)
+      await tx.$executeRaw(Prisma.sql`
       UPDATE dp
       SET
         [FECHA_ESTIMADA_JUBILACIÓN_ORDINARIA] = v.fechaEstimada,
@@ -511,7 +532,8 @@ async function recalcularDerivadosDeTodosLosAgentes(usuarioId: number): Promise<
         )}
       ) AS v(id, fechaEstimada, edadEstimada, antiguedadRecibo, antiguedadLicencias)
         ON dp.[ID_DATOS_PERSONALES_AGENTE_JUBILA] = v.id
-    `)
+      `)
+    }, { timeout: 120_000, maxWait: 15_000 })
     const hechas = Math.min(filas.indexOf(lote[lote.length - 1]) + 1, filas.length)
     if (hechas % (FILAS_SQL_RECALCULO * 20) === 0 || hechas === filas.length) {
       console.log(

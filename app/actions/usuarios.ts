@@ -1,6 +1,7 @@
 'use server'
 
 import { prisma } from '@/lib/prisma'
+import { withAuditContext } from '@/lib/auditoria'
 import { requireAuthenticatedSession } from '@/lib/auth-session'
 import bcrypt from 'bcryptjs'
 import { logServerError } from '@/lib/safe-error'
@@ -59,7 +60,7 @@ export async function crearUsuario(
   contrasenaInicial: string,
 ): Promise<RespuestaAccion> {
   try {
-    await requireAdmin()
+    const admin = await requireAdmin()
     const nombre = nombreUsuario.trim()
     if (!nombre || nombre.length > 100) {
       return { ok: false, error: 'El nombre de usuario debe tener entre 1 y 100 caracteres.' }
@@ -81,14 +82,16 @@ export async function crearUsuario(
     if (!rolJubila) return { ok: false, error: 'El rol de JUBILA no está configurado en la base de datos.' }
 
     const hash = await bcrypt.hash(contrasenaInicial, 12)
-    await prisma.uSUARIO.create({
-      data: {
-        NOMBRE_USUARIO: nombre,
-        CONTRASENA_USUARIO: hash,
-        DEBE_CAMBIAR_CONTRASENA: true,
-        ID_ROL_JUBILA: rolJubila.ID_ROL_JUBILA,
-      },
-    })
+    await withAuditContext(admin.userId, (tx) =>
+      tx.uSUARIO.create({
+        data: {
+          NOMBRE_USUARIO: nombre,
+          CONTRASENA_USUARIO: hash,
+          DEBE_CAMBIAR_CONTRASENA: true,
+          ID_ROL_JUBILA: rolJubila.ID_ROL_JUBILA,
+        },
+      })
+    )
     return { ok: true }
   } catch (error) {
     logServerError('[crearUsuario] Error:', error)
@@ -131,10 +134,12 @@ export async function actualizarRolUsuario(id: number, rol: string): Promise<Res
       }
     }
 
-    await prisma.uSUARIO.update({
-      where: { ID_USUARIO: id },
-      data: { ID_ROL_JUBILA: rolJubila.ID_ROL_JUBILA },
-    })
+    await withAuditContext(admin.userId, (tx) =>
+      tx.uSUARIO.update({
+        where: { ID_USUARIO: id },
+        data: { ID_ROL_JUBILA: rolJubila.ID_ROL_JUBILA },
+      })
+    )
     return { ok: true }
   } catch (error) {
     logServerError('[actualizarRolUsuario] Error:', error)
@@ -144,7 +149,7 @@ export async function actualizarRolUsuario(id: number, rol: string): Promise<Res
 
 export async function resetearContrasenaUsuario(id: number, contrasenaTemporal: string): Promise<RespuestaAccion> {
   try {
-    await requireAdmin()
+    const admin = await requireAdmin()
     const target = await prisma.uSUARIO.findUnique({
       where: { ID_USUARIO: id },
     })
@@ -156,10 +161,12 @@ export async function resetearContrasenaUsuario(id: number, contrasenaTemporal: 
     }
 
     const hash = await bcrypt.hash(contrasenaTemporal, 12)
-    await prisma.uSUARIO.update({
-      where: { ID_USUARIO: id },
-      data: { CONTRASENA_USUARIO: hash, DEBE_CAMBIAR_CONTRASENA: true },
-    })
+    await withAuditContext(admin.userId, (tx) =>
+      tx.uSUARIO.update({
+        where: { ID_USUARIO: id },
+        data: { CONTRASENA_USUARIO: hash, DEBE_CAMBIAR_CONTRASENA: true },
+      })
+    )
     return { ok: true }
   } catch (error) {
     logServerError('[resetearContrasenaUsuario] Error:', error)
@@ -189,8 +196,10 @@ export async function eliminarUsuario(id: number): Promise<RespuestaAccion> {
       }
     }
 
-    await prisma.sESION.updateMany({ where: { ID_USUARIO: id, FECHA_HORA_FIN: null }, data: { FECHA_HORA_FIN: new Date() } })
-    await prisma.uSUARIO.delete({ where: { ID_USUARIO: id } })
+    await withAuditContext(admin.userId, async (tx) => {
+      await tx.sESION.updateMany({ where: { ID_USUARIO: id, FECHA_HORA_FIN: null }, data: { FECHA_HORA_FIN: new Date() } })
+      await tx.uSUARIO.delete({ where: { ID_USUARIO: id } })
+    })
     return { ok: true }
   } catch (error) {
     logServerError('[eliminarUsuario] Error:', error)

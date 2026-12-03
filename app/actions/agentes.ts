@@ -1,6 +1,7 @@
 'use server'
 
 import { prisma } from '@/lib/prisma'
+import { withAuditContext } from '@/lib/auditoria'
 import { revalidatePath } from 'next/cache'
 import type { JubilacionRecord, RenovProvisoria, TrazabilidadEntry } from '@/lib/jubilaciones-data'
 import { requireAuthenticatedSession } from '@/lib/auth-session'
@@ -723,110 +724,112 @@ export async function updateJubila(
       }
     }
 
-    await prisma.jUBILA.update({
-      where: { ID_JUBILA: jubilaId },
-      data: {
-        INFORMACION_LABORAL_NUMERO_TRAMITE: data.nroTramite ?? undefined,
-        INFORMACION_LABORAL_FECHA_BAJA: data.fBaja !== undefined ? strToDate(data.fBaja) : undefined,
-        INFORMACION_LABORAL_NUMERO_EXPEDIENTE_MUNICIPAL_RENUNCIA: data.nroExpMunRenuncia ?? undefined,
-        INFORMACION_LABORAL_JUBILACION_NUMERO_EXPEDIENTE_CAJA: data.jNroExpCaja ?? undefined,
-        INFORMACION_LABORAL_NUMERO_RESOLUCION_CAJA: data.nroResRenCaja ?? undefined,
-        INFORMACION_LABORAL_NUMERO_EXPEDIENTE_CAJA_DENEGADA: data.nroExpCajDeneg ?? undefined,
-        PASIVIDAD_FECHA_SOLICITUD: data.fSolicitud !== undefined ? strToDate(data.fSolicitud) : undefined,
-        PASIVIDAD_FECHA_ESTIMADA_JUBILACION_ORDINARIA: data.fEstimadaJOrd !== undefined ? strToDate(data.fEstimadaJOrd) : undefined,
-        PASIVIDAD_NUMERO_EXPEDIENTE_PASIVIDAD: data.nroExpPasividad ?? undefined,
-        PASIVIDAD_FECHA_FIRMA_CONVENIO: data.fFirmaConvenio !== undefined ? strToDate(data.fFirmaConvenio) : undefined,
-        PASIVIDAD_FECHA_INICIO_PASIVIDAD: data.fInicioPasividad !== undefined ? strToDate(data.fInicioPasividad) : undefined,
-        PASIVIDAD_OBSERVACIONES_PASIVIDAD: data.observacionPasividad ?? undefined,
-        NOTIFICACION_ARTICULO_CUARENTAYTRES: data.notificacionArt43 !== undefined ? strToDate(data.notificacionArt43) : undefined,
-        NOTIFICACION_NUMERO_EXPEDIENTE_SUSPENCION_PAGO: data.nExpArt43SuspPago ?? undefined,
-        OBSERVACIONES: data.observacion ?? undefined,
-        FECHA_ULTIMA_MODIFICACION: new Date(),
-        USUARIO_MODIFICACION: usuarioId,
-      },
-    })
-
-    // La fecha estimada de jubilación se edita desde el bloque Datos Personales:
-    // se persiste en el agente y se recalcula la edad estimada a esa fecha.
-    if (data.fechaEstimadaJubilacionOrdinaria !== undefined) {
-      const actual = await prisma.jUBILA.findUnique({
+    await withAuditContext(usuarioId, async (tx) => {
+      await tx.jUBILA.update({
         where: { ID_JUBILA: jubilaId },
-        select: {
-          ID_AGENTE: true,
-          DATOS_PERSONALES_AGENTE_JUBILA: { select: { FECHA_NACIMIENTO: true } },
+        data: {
+          INFORMACION_LABORAL_NUMERO_TRAMITE: data.nroTramite ?? undefined,
+          INFORMACION_LABORAL_FECHA_BAJA: data.fBaja !== undefined ? strToDate(data.fBaja) : undefined,
+          INFORMACION_LABORAL_NUMERO_EXPEDIENTE_MUNICIPAL_RENUNCIA: data.nroExpMunRenuncia ?? undefined,
+          INFORMACION_LABORAL_JUBILACION_NUMERO_EXPEDIENTE_CAJA: data.jNroExpCaja ?? undefined,
+          INFORMACION_LABORAL_NUMERO_RESOLUCION_CAJA: data.nroResRenCaja ?? undefined,
+          INFORMACION_LABORAL_NUMERO_EXPEDIENTE_CAJA_DENEGADA: data.nroExpCajDeneg ?? undefined,
+          PASIVIDAD_FECHA_SOLICITUD: data.fSolicitud !== undefined ? strToDate(data.fSolicitud) : undefined,
+          PASIVIDAD_FECHA_ESTIMADA_JUBILACION_ORDINARIA: data.fEstimadaJOrd !== undefined ? strToDate(data.fEstimadaJOrd) : undefined,
+          PASIVIDAD_NUMERO_EXPEDIENTE_PASIVIDAD: data.nroExpPasividad ?? undefined,
+          PASIVIDAD_FECHA_FIRMA_CONVENIO: data.fFirmaConvenio !== undefined ? strToDate(data.fFirmaConvenio) : undefined,
+          PASIVIDAD_FECHA_INICIO_PASIVIDAD: data.fInicioPasividad !== undefined ? strToDate(data.fInicioPasividad) : undefined,
+          PASIVIDAD_OBSERVACIONES_PASIVIDAD: data.observacionPasividad ?? undefined,
+          NOTIFICACION_ARTICULO_CUARENTAYTRES: data.notificacionArt43 !== undefined ? strToDate(data.notificacionArt43) : undefined,
+          NOTIFICACION_NUMERO_EXPEDIENTE_SUSPENCION_PAGO: data.nExpArt43SuspPago ?? undefined,
+          OBSERVACIONES: data.observacion ?? undefined,
+          FECHA_ULTIMA_MODIFICACION: new Date(),
+          USUARIO_MODIFICACION: usuarioId,
         },
       })
-      if (actual) {
-        const fecha = strToDate(data.fechaEstimadaJubilacionOrdinaria ?? '')
-        const nacimiento = actual.DATOS_PERSONALES_AGENTE_JUBILA?.FECHA_NACIMIENTO
-        await prisma.dATOS_PERSONALES_AGENTE_JUBILA.update({
-          where: { ID_DATOS_PERSONALES_AGENTE_JUBILA: actual.ID_AGENTE },
-          data: {
-            FECHA_ESTIMADA_JUBILACI_N_ORDINARIA: fecha,
-            EDAD_ESTIMACION_JUBILACION: fecha && nacimiento ? calcEdadEnFecha(new Date(nacimiento), fecha) : null,
-            FECHA_ULTIMA_MODIFICACION: new Date(),
-            USUARIO_ULTIMA_MODIFICACION: usuarioId,
-          },
-        })
-      }
-    }
 
-    // Actualizar renovaciones si fueron modificadas
-    if (data.renovaciones) {
-      // Eliminar las existentes y recrear
-      await prisma.oTORGAMIENTO_RENOVACION_PROVISORIAS.deleteMany({
-        where: { ID_JUBILA: jubilaId },
-      })
-      const renovsConDatos = data.renovaciones.filter(
-        (rv) => rv.nroResRenov || rv.nroExpMun || rv.fechaDesdeExp || rv.fechaHastaExp || rv.nroDcto
-      )
-      if (renovsConDatos.length > 0) {
-        await prisma.oTORGAMIENTO_RENOVACION_PROVISORIAS.createMany({
-          data: renovsConDatos.map((rv) => ({
-            ID_JUBILA: jubilaId,
-            NUMERO_RESOLUCION_RENOVACION: rv.nroResRenov || null,
-            NUMERO_EXPEDIENTE_MUNICIPAL: rv.nroExpMun || null,
-            FECHA_DESDE_PROVISORIA: rv.fechaDesdeExp ? strToDate(rv.fechaDesdeExp) : null,
-            FECHA_HASTA_PROVISORIA: rv.fechaHastaExp ? strToDate(rv.fechaHastaExp) : null,
-            NUMERO_DECRETO_RESOLUCION_MUNICIPAL: rv.nroDcto || null,
-          })),
+      // La fecha estimada de jubilación se edita desde el bloque Datos Personales:
+      // se persiste en el agente y se recalcula la edad estimada a esa fecha.
+      if (data.fechaEstimadaJubilacionOrdinaria !== undefined) {
+        const actual = await tx.jUBILA.findUnique({
+          where: { ID_JUBILA: jubilaId },
+          select: {
+            ID_AGENTE: true,
+            DATOS_PERSONALES_AGENTE_JUBILA: { select: { FECHA_NACIMIENTO: true } },
+          },
         })
+        if (actual) {
+          const fecha = strToDate(data.fechaEstimadaJubilacionOrdinaria ?? '')
+          const nacimiento = actual.DATOS_PERSONALES_AGENTE_JUBILA?.FECHA_NACIMIENTO
+          await tx.dATOS_PERSONALES_AGENTE_JUBILA.update({
+            where: { ID_DATOS_PERSONALES_AGENTE_JUBILA: actual.ID_AGENTE },
+            data: {
+              FECHA_ESTIMADA_JUBILACI_N_ORDINARIA: fecha,
+              EDAD_ESTIMACION_JUBILACION: fecha && nacimiento ? calcEdadEnFecha(new Date(nacimiento), fecha) : null,
+              FECHA_ULTIMA_MODIFICACION: new Date(),
+              USUARIO_ULTIMA_MODIFICACION: usuarioId,
+            },
+          })
+        }
       }
-    }
 
-    // Actualizar causa de baja en historial si cambió o si no existía
-    if (data.causaBaja) {
-      const causaBajaId = Number(data.causaBaja)
-      const ultimoHistorial = await prisma.hISTORIAL_CAUSA_BAJA.findFirst({
-        where: { ID_JUBILA: jubilaId, FECHA_FIN_CAUSA_BAJA: null },
-        orderBy: [{ FECHA_DESDE_CAUSA_BAJA: 'desc' }, { ID_HISTORIAL_CAUSA_BAJA: 'desc' }],
-      })
-      if (!ultimoHistorial) {
-        await prisma.hISTORIAL_CAUSA_BAJA.create({
-          data: {
-            ID_JUBILA: jubilaId,
-            ID_CAUSA_BAJA: causaBajaId,
-            FECHA_DESDE_CAUSA_BAJA: new Date(),
-            USUARIO_ULTIMA_MODIFICACION: usuarioId,
-          },
+      // Actualizar renovaciones si fueron modificadas
+      if (data.renovaciones) {
+        // Eliminar las existentes y recrear
+        await tx.oTORGAMIENTO_RENOVACION_PROVISORIAS.deleteMany({
+          where: { ID_JUBILA: jubilaId },
         })
-      } else if (ultimoHistorial.ID_CAUSA_BAJA !== causaBajaId) {
-        // Cierra la causa de baja anterior
-        await prisma.hISTORIAL_CAUSA_BAJA.update({
-          where: { ID_HISTORIAL_CAUSA_BAJA: ultimoHistorial.ID_HISTORIAL_CAUSA_BAJA },
-          data: { FECHA_FIN_CAUSA_BAJA: new Date() },
-        })
-        // Crea la nueva causa de baja
-        await prisma.hISTORIAL_CAUSA_BAJA.create({
-          data: {
-            ID_JUBILA: jubilaId,
-            ID_CAUSA_BAJA: causaBajaId,
-            FECHA_DESDE_CAUSA_BAJA: new Date(),
-            USUARIO_ULTIMA_MODIFICACION: usuarioId,
-          },
-        })
+        const renovsConDatos = data.renovaciones.filter(
+          (rv) => rv.nroResRenov || rv.nroExpMun || rv.fechaDesdeExp || rv.fechaHastaExp || rv.nroDcto
+        )
+        if (renovsConDatos.length > 0) {
+          await tx.oTORGAMIENTO_RENOVACION_PROVISORIAS.createMany({
+            data: renovsConDatos.map((rv) => ({
+              ID_JUBILA: jubilaId,
+              NUMERO_RESOLUCION_RENOVACION: rv.nroResRenov || null,
+              NUMERO_EXPEDIENTE_MUNICIPAL: rv.nroExpMun || null,
+              FECHA_DESDE_PROVISORIA: rv.fechaDesdeExp ? strToDate(rv.fechaDesdeExp) : null,
+              FECHA_HASTA_PROVISORIA: rv.fechaHastaExp ? strToDate(rv.fechaHastaExp) : null,
+              NUMERO_DECRETO_RESOLUCION_MUNICIPAL: rv.nroDcto || null,
+            })),
+          })
+        }
       }
-    }
+
+      // Actualizar causa de baja en historial si cambió o si no existía
+      if (data.causaBaja) {
+        const causaBajaId = Number(data.causaBaja)
+        const ultimoHistorial = await tx.hISTORIAL_CAUSA_BAJA.findFirst({
+          where: { ID_JUBILA: jubilaId, FECHA_FIN_CAUSA_BAJA: null },
+          orderBy: [{ FECHA_DESDE_CAUSA_BAJA: 'desc' }, { ID_HISTORIAL_CAUSA_BAJA: 'desc' }],
+        })
+        if (!ultimoHistorial) {
+          await tx.hISTORIAL_CAUSA_BAJA.create({
+            data: {
+              ID_JUBILA: jubilaId,
+              ID_CAUSA_BAJA: causaBajaId,
+              FECHA_DESDE_CAUSA_BAJA: new Date(),
+              USUARIO_ULTIMA_MODIFICACION: usuarioId,
+            },
+          })
+        } else if (ultimoHistorial.ID_CAUSA_BAJA !== causaBajaId) {
+          // Cierra la causa de baja anterior
+          await tx.hISTORIAL_CAUSA_BAJA.update({
+            where: { ID_HISTORIAL_CAUSA_BAJA: ultimoHistorial.ID_HISTORIAL_CAUSA_BAJA },
+            data: { FECHA_FIN_CAUSA_BAJA: new Date() },
+          })
+          // Crea la nueva causa de baja
+          await tx.hISTORIAL_CAUSA_BAJA.create({
+            data: {
+              ID_JUBILA: jubilaId,
+              ID_CAUSA_BAJA: causaBajaId,
+              FECHA_DESDE_CAUSA_BAJA: new Date(),
+              USUARIO_ULTIMA_MODIFICACION: usuarioId,
+            },
+          })
+        }
+      }
+    })
 
     revalidatePath('/')
     const fresh = await fetchJubilaById(jubilaId)
@@ -919,34 +922,36 @@ export async function createAgente(
       }
     }
 
-    const nuevoAgente = await prisma.dATOS_PERSONALES_AGENTE_JUBILA.create({
-      data: {
-        DNI_AGENTE: dni,
-        NOMBRE_AGENTE: nombre.nombre,
-        APELLIDO_AGENTE: nombre.apellido,
-        SEGUNDO_NOMBRE_AGENTE: nombre.segundoNombre || null,
-        SEGUNDO_APELLIDO_AGENTE: nombre.segundoApellido || null,
-        FECHA_NACIMIENTO: strToDate(data.fechaNacimiento ?? '') ?? new Date(1970, 0, 1),
-        SECRETARIA: data.secretaria?.trim() || null,
-        PROGRAMA: data.programa?.trim() || null,
-        CARGO: data.cargo?.trim() || null,
-        SEXO: sexo,
-        CUIL: data.cuil?.trim() || null,
-        NUMERO_TELEFONO: data.telefono?.trim() || null,
-        CORREO_ELECTRONICO: data.correo?.trim() || null,
-        ANTIGUEDAD_RECIBO: strToDate(data.antiguedadRecibo ?? ''),
-        ANTIGUEDAD_LICENCIAS: strToDate(data.antiguedadLicencias ?? ''),
-        FECHA_ESTIMADA_JUBILACI_N_ORDINARIA: strToDate(data.fechaEstimadaJubilacionOrdinaria ?? ''),
-        ANTIGUEDAD_RECIBO_CALC: data.antiguedadRecibo?.trim() || null,
-        ANTIGUEDAD_LICENCIAS_CALC: data.antiguedadLicencias?.trim() || null,
-        ESTADO_ACTIVO: data.estadoActivo ?? true,
-        ID_REGIMEN_JUBILATORIO: idRegimen ?? null,
-        FECHA_INICIO_CREACION_DATOS_PERSONALES: new Date(),
-        USUARIO_CREACION: usuarioId,
-        FECHA_ULTIMA_MODIFICACION: new Date(),
-        USUARIO_ULTIMA_MODIFICACION: usuarioId,
-      },
-    })
+    const nuevoAgente = await withAuditContext(usuarioId, (tx) =>
+      tx.dATOS_PERSONALES_AGENTE_JUBILA.create({
+        data: {
+          DNI_AGENTE: dni,
+          NOMBRE_AGENTE: nombre.nombre,
+          APELLIDO_AGENTE: nombre.apellido,
+          SEGUNDO_NOMBRE_AGENTE: nombre.segundoNombre || null,
+          SEGUNDO_APELLIDO_AGENTE: nombre.segundoApellido || null,
+          FECHA_NACIMIENTO: strToDate(data.fechaNacimiento ?? '') ?? new Date(1970, 0, 1),
+          SECRETARIA: data.secretaria?.trim() || null,
+          PROGRAMA: data.programa?.trim() || null,
+          CARGO: data.cargo?.trim() || null,
+          SEXO: sexo,
+          CUIL: data.cuil?.trim() || null,
+          NUMERO_TELEFONO: data.telefono?.trim() || null,
+          CORREO_ELECTRONICO: data.correo?.trim() || null,
+          ANTIGUEDAD_RECIBO: strToDate(data.antiguedadRecibo ?? ''),
+          ANTIGUEDAD_LICENCIAS: strToDate(data.antiguedadLicencias ?? ''),
+          FECHA_ESTIMADA_JUBILACI_N_ORDINARIA: strToDate(data.fechaEstimadaJubilacionOrdinaria ?? ''),
+          ANTIGUEDAD_RECIBO_CALC: data.antiguedadRecibo?.trim() || null,
+          ANTIGUEDAD_LICENCIAS_CALC: data.antiguedadLicencias?.trim() || null,
+          ESTADO_ACTIVO: data.estadoActivo ?? true,
+          ID_REGIMEN_JUBILATORIO: idRegimen ?? null,
+          FECHA_INICIO_CREACION_DATOS_PERSONALES: new Date(),
+          USUARIO_CREACION: usuarioId,
+          FECHA_ULTIMA_MODIFICACION: new Date(),
+          USUARIO_ULTIMA_MODIFICACION: usuarioId,
+        },
+      })
+    )
 
     const record = mapAgenteToRecord(nuevoAgente)
     revalidatePath('/')
@@ -1029,89 +1034,96 @@ export async function createJubila(
       }
     }
 
-    // Si no existe, crearlo
-    if (!agente) {
-      const partes = splitNombreCompleto(data.apellidoNombres)
+    // Si no existe, crearlo. Todo se ejecuta en una única transacción con el
+    // contexto de auditoría seteado en la misma conexión.
+    const jubila = await withAuditContext(usuarioId, async (tx) => {
+      let agenteId: number | null = agente?.ID_DATOS_PERSONALES_AGENTE_JUBILA ?? null
 
-      agente = await prisma.dATOS_PERSONALES_AGENTE_JUBILA.create({
+      if (agenteId === null) {
+        const partes = splitNombreCompleto(data.apellidoNombres)
+        const nuevoAgente = await tx.dATOS_PERSONALES_AGENTE_JUBILA.create({
+          data: {
+            DNI_AGENTE: data.dni!.trim(),
+            NOMBRE_AGENTE: (data.nombre ?? '').trim() || partes.nombre || partes.apellido,
+            APELLIDO_AGENTE: (data.apellido ?? '').trim() || partes.apellido,
+            SEGUNDO_NOMBRE_AGENTE: (data.segundoNombre ?? '').trim() || null,
+            SEGUNDO_APELLIDO_AGENTE: (data.segundoApellido ?? '').trim() || null,
+            FECHA_NACIMIENTO: strToDate(data.fechaNacimiento ?? '') ?? new Date(),
+            SECRETARIA: data.secretaria || null,
+            PROGRAMA: data.programa || null,
+            CARGO: data.cargo || null,
+            CUIL: data.cuil || null,
+            NUMERO_TELEFONO: data.telefono?.trim() || null,
+            CORREO_ELECTRONICO: data.correo?.trim() || null,
+            ANTIGUEDAD_RECIBO: null,
+            ANTIGUEDAD_LICENCIAS: null,
+            ESTADO_ACTIVO: true,
+            ID_REGIMEN_JUBILATORIO: 1, // Régimen default; ajustar según tabla
+            FECHA_INICIO_CREACION_DATOS_PERSONALES: new Date(),
+            USUARIO_CREACION: usuarioId,
+            FECHA_ULTIMA_MODIFICACION: new Date(),
+            USUARIO_ULTIMA_MODIFICACION: usuarioId,
+          },
+        })
+        agenteId = nuevoAgente.ID_DATOS_PERSONALES_AGENTE_JUBILA
+      }
+
+      // Crear el registro JUBILA
+      const creada = await tx.jUBILA.create({
         data: {
-          DNI_AGENTE: data.dni.trim(),
-          NOMBRE_AGENTE: (data.nombre ?? '').trim() || partes.nombre || partes.apellido,
-          APELLIDO_AGENTE: (data.apellido ?? '').trim() || partes.apellido,
-          SEGUNDO_NOMBRE_AGENTE: (data.segundoNombre ?? '').trim() || null,
-          SEGUNDO_APELLIDO_AGENTE: (data.segundoApellido ?? '').trim() || null,
-          FECHA_NACIMIENTO: strToDate(data.fechaNacimiento ?? '') ?? new Date(),
-          SECRETARIA: data.secretaria || null,
-          PROGRAMA: data.programa || null,
-          CARGO: data.cargo || null,
-          CUIL: data.cuil || null,
-          NUMERO_TELEFONO: data.telefono?.trim() || null,
-          CORREO_ELECTRONICO: data.correo?.trim() || null,
-          ANTIGUEDAD_RECIBO: null,
-          ANTIGUEDAD_LICENCIAS: null,
-          ESTADO_ACTIVO: true,
-          ID_REGIMEN_JUBILATORIO: 1, // Régimen default; ajustar según tabla
-          FECHA_INICIO_CREACION_DATOS_PERSONALES: new Date(),
+          ID_AGENTE: agenteId,
+          INFORMACION_LABORAL_NUMERO_TRAMITE: data.nroTramite || null,
+          INFORMACION_LABORAL_FECHA_BAJA: strToDate(data.fBaja),
+          INFORMACION_LABORAL_NUMERO_EXPEDIENTE_MUNICIPAL_RENUNCIA: data.nroExpMunRenuncia || null,
+          INFORMACION_LABORAL_JUBILACION_NUMERO_EXPEDIENTE_CAJA: data.jNroExpCaja || null,
+          INFORMACION_LABORAL_NUMERO_RESOLUCION_CAJA: data.nroResRenCaja || null,
+          INFORMACION_LABORAL_NUMERO_EXPEDIENTE_CAJA_DENEGADA: data.nroExpCajDeneg || null,
+          PASIVIDAD_FECHA_SOLICITUD: strToDate(data.fSolicitud),
+          PASIVIDAD_FECHA_ESTIMADA_JUBILACION_ORDINARIA: strToDate(data.fEstimadaJOrd),
+          PASIVIDAD_NUMERO_EXPEDIENTE_PASIVIDAD: data.nroExpPasividad || null,
+          PASIVIDAD_FECHA_FIRMA_CONVENIO: strToDate(data.fFirmaConvenio),
+          PASIVIDAD_FECHA_INICIO_PASIVIDAD: strToDate(data.fInicioPasividad),
+          PASIVIDAD_OBSERVACIONES_PASIVIDAD: data.observacionPasividad || null,
+          NOTIFICACION_ARTICULO_CUARENTAYTRES: strToDate(data.notificacionArt43),
+          NOTIFICACION_NUMERO_EXPEDIENTE_SUSPENCION_PAGO: data.nExpArt43SuspPago || null,
+          OBSERVACIONES: data.observacion || null,
+          FECHA_INICIO_CREACION_JUBILA: new Date(),
           USUARIO_CREACION: usuarioId,
-          FECHA_ULTIMA_MODIFICACION: new Date(),
-          USUARIO_ULTIMA_MODIFICACION: usuarioId,
+          BIT_BORRADO: false,
         },
       })
-    }
 
-    // Crear el registro JUBILA
-    const jubila = await prisma.jUBILA.create({
-      data: {
-        ID_AGENTE: agente.ID_DATOS_PERSONALES_AGENTE_JUBILA,
-        INFORMACION_LABORAL_NUMERO_TRAMITE: data.nroTramite || null,
-        INFORMACION_LABORAL_FECHA_BAJA: strToDate(data.fBaja),
-        INFORMACION_LABORAL_NUMERO_EXPEDIENTE_MUNICIPAL_RENUNCIA: data.nroExpMunRenuncia || null,
-        INFORMACION_LABORAL_JUBILACION_NUMERO_EXPEDIENTE_CAJA: data.jNroExpCaja || null,
-        INFORMACION_LABORAL_NUMERO_RESOLUCION_CAJA: data.nroResRenCaja || null,
-        INFORMACION_LABORAL_NUMERO_EXPEDIENTE_CAJA_DENEGADA: data.nroExpCajDeneg || null,
-        PASIVIDAD_FECHA_SOLICITUD: strToDate(data.fSolicitud),
-        PASIVIDAD_FECHA_ESTIMADA_JUBILACION_ORDINARIA: strToDate(data.fEstimadaJOrd),
-        PASIVIDAD_NUMERO_EXPEDIENTE_PASIVIDAD: data.nroExpPasividad || null,
-        PASIVIDAD_FECHA_FIRMA_CONVENIO: strToDate(data.fFirmaConvenio),
-        PASIVIDAD_FECHA_INICIO_PASIVIDAD: strToDate(data.fInicioPasividad),
-        PASIVIDAD_OBSERVACIONES_PASIVIDAD: data.observacionPasividad || null,
-        NOTIFICACION_ARTICULO_CUARENTAYTRES: strToDate(data.notificacionArt43),
-        NOTIFICACION_NUMERO_EXPEDIENTE_SUSPENCION_PAGO: data.nExpArt43SuspPago || null,
-        OBSERVACIONES: data.observacion || null,
-        FECHA_INICIO_CREACION_JUBILA: new Date(),
-        USUARIO_CREACION: usuarioId,
-        BIT_BORRADO: false,
-      },
+      // Agregar causa de baja inicial si fue especificada
+      if (data.causaBaja) {
+        await tx.hISTORIAL_CAUSA_BAJA.create({
+          data: {
+            ID_JUBILA: creada.ID_JUBILA,
+            ID_CAUSA_BAJA: Number(data.causaBaja),
+            FECHA_DESDE_CAUSA_BAJA: new Date(),
+            USUARIO_ULTIMA_MODIFICACION: usuarioId,
+          },
+        })
+      }
+
+      // Agregar renovaciones si tienen datos
+      const renovsConDatos = (data.renovaciones ?? []).filter(
+        (rv) => rv.nroResRenov || rv.nroExpMun || rv.fechaDesdeExp || rv.fechaHastaExp || rv.nroDcto
+      )
+      if (renovsConDatos.length > 0) {
+        await tx.oTORGAMIENTO_RENOVACION_PROVISORIAS.createMany({
+          data: renovsConDatos.map((rv) => ({
+            ID_JUBILA: creada.ID_JUBILA,
+            NUMERO_RESOLUCION_RENOVACION: rv.nroResRenov || null,
+            NUMERO_EXPEDIENTE_MUNICIPAL: rv.nroExpMun || null,
+            FECHA_DESDE_PROVISORIA: rv.fechaDesdeExp ? strToDate(rv.fechaDesdeExp) : null,
+            FECHA_HASTA_PROVISORIA: rv.fechaHastaExp ? strToDate(rv.fechaHastaExp) : null,
+            NUMERO_DECRETO_RESOLUCION_MUNICIPAL: rv.nroDcto || null,
+          })),
+        })
+      }
+
+      return creada
     })
-
-    // Agregar causa de baja inicial si fue especificada
-    if (data.causaBaja) {
-      await prisma.hISTORIAL_CAUSA_BAJA.create({
-        data: {
-          ID_JUBILA: jubila.ID_JUBILA,
-          ID_CAUSA_BAJA: Number(data.causaBaja),
-          FECHA_DESDE_CAUSA_BAJA: new Date(),
-          USUARIO_ULTIMA_MODIFICACION: usuarioId,
-        },
-      })
-    }
-
-    // Agregar renovaciones si tienen datos
-    const renovsConDatos = (data.renovaciones ?? []).filter(
-      (rv) => rv.nroResRenov || rv.nroExpMun || rv.fechaDesdeExp || rv.fechaHastaExp || rv.nroDcto
-    )
-    if (renovsConDatos.length > 0) {
-      await prisma.oTORGAMIENTO_RENOVACION_PROVISORIAS.createMany({
-        data: renovsConDatos.map((rv) => ({
-          ID_JUBILA: jubila.ID_JUBILA,
-          NUMERO_RESOLUCION_RENOVACION: rv.nroResRenov || null,
-          NUMERO_EXPEDIENTE_MUNICIPAL: rv.nroExpMun || null,
-          FECHA_DESDE_PROVISORIA: rv.fechaDesdeExp ? strToDate(rv.fechaDesdeExp) : null,
-          FECHA_HASTA_PROVISORIA: rv.fechaHastaExp ? strToDate(rv.fechaHastaExp) : null,
-          NUMERO_DECRETO_RESOLUCION_MUNICIPAL: rv.nroDcto || null,
-        })),
-      })
-    }
 
     revalidatePath('/')
     const fresh = await fetchJubilaById(jubila.ID_JUBILA)
@@ -1129,14 +1141,16 @@ export async function createJubila(
 export async function deleteJubila(id: string): Promise<{ ok: boolean; error?: string }> {
   try {
     const session = await requireAuthenticatedSession()
-    await prisma.jUBILA.update({
-      where: { ID_JUBILA: Number(id) },
-      data: {
-        BIT_BORRADO: true,
-        FECHA_ULTIMA_MODIFICACION: new Date(),
-        USUARIO_MODIFICACION: session.userId,
-      },
-    })
+    await withAuditContext(session.userId, (tx) =>
+      tx.jUBILA.update({
+        where: { ID_JUBILA: Number(id) },
+        data: {
+          BIT_BORRADO: true,
+          FECHA_ULTIMA_MODIFICACION: new Date(),
+          USUARIO_MODIFICACION: session.userId,
+        },
+      })
+    )
     revalidatePath('/')
     return { ok: true }
   } catch (error) {
@@ -1517,31 +1531,33 @@ export async function updateAgenteDatos(
     if (!apellido) return { ok: false, error: 'El Apellido es obligatorio.' }
     if (!nombre) return { ok: false, error: 'El Nombre es obligatorio.' }
 
-    const updated = await prisma.dATOS_PERSONALES_AGENTE_JUBILA.update({
-      where: { ID_DATOS_PERSONALES_AGENTE_JUBILA: agenteId },
-      data: {
-        DNI_AGENTE: dni,
-        CUIL: data.cuil?.trim() || null,
-        APELLIDO_AGENTE: apellido,
-        NOMBRE_AGENTE: nombre,
-        SEGUNDO_APELLIDO_AGENTE: data.segundoApellido?.trim() || null,
-        SEGUNDO_NOMBRE_AGENTE: data.segundoNombre?.trim() || null,
-        SEXO: data.sexo?.trim() || null,
-        ESTADO_ACTIVO: data.estadoActivo,
-        NUMERO_TELEFONO: data.telefono?.trim() || null,
-        CORREO_ELECTRONICO: data.correo?.trim() || null,
-        FECHA_NACIMIENTO: strToDate(data.fechaNacimiento ?? '') ?? undefined,
-        PROGRAMA: data.programa?.trim() || null,
-        SECRETARIA: data.secretaria?.trim() || null,
-        CARGO: data.cargo?.trim() || null,
-        ANTIGUEDAD_RECIBO_CALC: data.antiguedadRecibo?.trim() || null,
-        ANTIGUEDAD_LICENCIAS_CALC: data.antiguedadLicencias?.trim() || null,
-        FECHA_ESTIMADA_JUBILACI_N_ORDINARIA: strToDate(data.fechaEstimadaJubilacionOrdinaria),
-        ID_REGIMEN_JUBILATORIO: idRegimen ?? null,
-        FECHA_ULTIMA_MODIFICACION: new Date(),
-        USUARIO_ULTIMA_MODIFICACION: usuarioId,
-      },
-    })
+    const updated = await withAuditContext(usuarioId, (tx) =>
+      tx.dATOS_PERSONALES_AGENTE_JUBILA.update({
+        where: { ID_DATOS_PERSONALES_AGENTE_JUBILA: agenteId },
+        data: {
+          DNI_AGENTE: dni,
+          CUIL: data.cuil?.trim() || null,
+          APELLIDO_AGENTE: apellido,
+          NOMBRE_AGENTE: nombre,
+          SEGUNDO_APELLIDO_AGENTE: data.segundoApellido?.trim() || null,
+          SEGUNDO_NOMBRE_AGENTE: data.segundoNombre?.trim() || null,
+          SEXO: data.sexo?.trim() || null,
+          ESTADO_ACTIVO: data.estadoActivo,
+          NUMERO_TELEFONO: data.telefono?.trim() || null,
+          CORREO_ELECTRONICO: data.correo?.trim() || null,
+          FECHA_NACIMIENTO: strToDate(data.fechaNacimiento ?? '') ?? undefined,
+          PROGRAMA: data.programa?.trim() || null,
+          SECRETARIA: data.secretaria?.trim() || null,
+          CARGO: data.cargo?.trim() || null,
+          ANTIGUEDAD_RECIBO_CALC: data.antiguedadRecibo?.trim() || null,
+          ANTIGUEDAD_LICENCIAS_CALC: data.antiguedadLicencias?.trim() || null,
+          FECHA_ESTIMADA_JUBILACI_N_ORDINARIA: strToDate(data.fechaEstimadaJubilacionOrdinaria),
+          ID_REGIMEN_JUBILATORIO: idRegimen ?? null,
+          FECHA_ULTIMA_MODIFICACION: new Date(),
+          USUARIO_ULTIMA_MODIFICACION: usuarioId,
+        },
+      })
+    )
 
     revalidatePath('/')
     const record = mapAgenteToRecord(updated)
@@ -1566,24 +1582,24 @@ export async function deleteAgente(
     if (session.role !== 'ADMIN') {
       return { ok: false, error: 'No autorizado. Esta función requiere rol ADMIN.' }
     }
-    await prisma.$transaction([
-      prisma.dATOS_PERSONALES_AGENTE_JUBILA.update({
+    await withAuditContext(session.userId, async (tx) => {
+      await tx.dATOS_PERSONALES_AGENTE_JUBILA.update({
         where: { ID_DATOS_PERSONALES_AGENTE_JUBILA: agenteId },
         data: {
           BIT_BORRADO: true,
           FECHA_ULTIMA_MODIFICACION: new Date(),
           USUARIO_ULTIMA_MODIFICACION: session.userId,
         },
-      }),
-      prisma.jUBILA.updateMany({
+      })
+      await tx.jUBILA.updateMany({
         where: { ID_AGENTE: agenteId, BIT_BORRADO: false },
         data: {
           BIT_BORRADO: true,
           FECHA_ULTIMA_MODIFICACION: new Date(),
           USUARIO_MODIFICACION: session.userId,
         },
-      }),
-    ])
+      })
+    })
     revalidatePath('/')
     return { ok: true }
   } catch (error) {
@@ -1606,24 +1622,24 @@ export async function recuperarAgente(
     if (session.role !== 'ADMIN') {
       return { ok: false, error: 'No autorizado. Esta función requiere rol ADMIN.' }
     }
-    await prisma.$transaction([
-      prisma.dATOS_PERSONALES_AGENTE_JUBILA.update({
+    await withAuditContext(session.userId, async (tx) => {
+      await tx.dATOS_PERSONALES_AGENTE_JUBILA.update({
         where: { ID_DATOS_PERSONALES_AGENTE_JUBILA: agenteId },
         data: {
           BIT_BORRADO: false,
           FECHA_ULTIMA_MODIFICACION: new Date(),
           USUARIO_ULTIMA_MODIFICACION: session.userId,
         },
-      }),
-      prisma.jUBILA.updateMany({
+      })
+      await tx.jUBILA.updateMany({
         where: { ID_AGENTE: agenteId },
         data: {
           BIT_BORRADO: false,
           FECHA_ULTIMA_MODIFICACION: new Date(),
           USUARIO_MODIFICACION: session.userId,
         },
-      }),
-    ])
+      })
+    })
     revalidatePath('/')
     const updated = await prisma.dATOS_PERSONALES_AGENTE_JUBILA.findUnique({
       where: { ID_DATOS_PERSONALES_AGENTE_JUBILA: agenteId },
