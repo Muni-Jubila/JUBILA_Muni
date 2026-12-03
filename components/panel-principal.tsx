@@ -1700,7 +1700,7 @@ if (!selected.programa?.trim()) missing.push('• Programa')
                           {['#', 'Número Resolución Caja', 'N.º Expte. Mun. Renuncia. Prov', 'Fecha Desde Provisoria', 'Fecha Hasta Provisoria', 'N.º de Decreto/Resolución Municipal'].map((h) => (
                             <th
                               key={h}
-                              className="text-left px-2 py-2 text-[10px] font-bold text-slate-500 uppercase tracking-wider whitespace-nowrap"
+                              className="text-left px-2 py-2 text-[10px] font-black text-slate-700 uppercase tracking-wider whitespace-nowrap"
                             >
                               {h}
                             </th>
