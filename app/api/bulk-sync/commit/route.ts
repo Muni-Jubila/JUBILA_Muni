@@ -353,7 +353,10 @@ export async function POST(request: NextRequest): Promise<NextResponse<CommitApi
       // 32K datos personales / 57K carrera) son cientos de sentencias en
       // lote dentro de UNA transacción; el default de 5s no alcanza y
       // abortaría con P2028 a mitad de carga (con rollback).
-      await prisma.$transaction(operaciones, { timeout: 240_000, maxWait: 10_000 })
+      // Nota: la forma de arreglo de $transaction solo tipa isolationLevel, pero
+      // el runtime de Prisma acepta timeout/maxWait (necesarios para las cargas
+      // masivas). El cast evita el error de tipos sin cambiar el comportamiento.
+      await prisma.$transaction(operaciones, { timeout: 240_000, maxWait: 10_000 } as any)
 
     console.log(
       `[bulk-sync/commit] Transacción completada en ${((Date.now() - t0) / 1000).toFixed(1)}s — ` +

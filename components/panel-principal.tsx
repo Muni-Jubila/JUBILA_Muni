@@ -1478,7 +1478,7 @@ if (!selected.programa?.trim()) missing.push('• Programa')
                   )}
                   {/* 4. Teléfono (Solo números) + Botón WhatsApp */}
                   <div className="flex flex-col gap-1">
-                    <label className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider truncate">
+                    <label className="text-[10px] font-bold text-slate-600 uppercase tracking-wider truncate">
                       Teléfono
                     </label>
                     <div className="flex gap-1">
@@ -1814,7 +1814,7 @@ if (!selected.programa?.trim()) missing.push('• Programa')
                   />
                 </div>
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
+                  <label className="text-[10px] font-bold text-slate-600 uppercase tracking-wider">
                     Observaciones
                   </label>
                   <textarea
@@ -1872,7 +1872,7 @@ if (!selected.programa?.trim()) missing.push('• Programa')
               {/* ── Card 6: Observaciones ────────────────────────────────────── */}
               <SectionCard title="Observaciones">
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
+                  <label className="text-[10px] font-bold text-slate-600 uppercase tracking-wider">
                     Observación
                   </label>
                   <textarea

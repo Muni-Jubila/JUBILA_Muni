@@ -70,8 +70,8 @@ export function FormField({
       <div className="flex items-center justify-between gap-1">
         <label
           className={cn(
-            'text-[10px] font-semibold uppercase tracking-wider truncate',
-            dateError ? 'text-rose-600 font-bold' : 'text-slate-500'
+            'text-[10px] font-bold uppercase tracking-wider truncate',
+            dateError ? 'text-rose-600' : 'text-slate-600'
           )}
         >
           {label}
@@ -121,7 +121,7 @@ interface SelectFieldProps {
 export function SelectField({ label, value, onChange, options, className, disabled = false, placeholder }: SelectFieldProps) {
   return (
     <div className={cn('flex flex-col gap-1', className)}>
-      <label className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider truncate">
+      <label className="text-[10px] font-bold text-slate-600 uppercase tracking-wider truncate">
         {label}
       </label>
       <select
@@ -166,7 +166,7 @@ export function BadgeField({ label, value, color = 'blue', className }: BadgeFie
   }
   return (
     <div className={cn('flex flex-col gap-1', className)}>
-      <label className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider truncate">
+      <label className="text-[10px] font-bold text-slate-600 uppercase tracking-wider truncate">
         {label}
       </label>
       <div
@@ -192,7 +192,7 @@ export function SectionCard({ title, children, className, headerClassName }: Car
   return (
     <div className={cn('bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm', className)}>
       <div className={cn('px-4 py-2.5 bg-slate-50 border-b border-slate-200', headerClassName)}>
-        <h3 className="text-xs font-bold text-[#1e3a8a] uppercase tracking-widest">{title}</h3>
+        <h3 className="text-[13px] font-extrabold text-[#1e3a8a] uppercase tracking-wider">{title}</h3>
       </div>
       <div className="p-4">{children}</div>
     </div>
