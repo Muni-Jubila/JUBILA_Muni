@@ -78,3 +78,41 @@ export async function withAuditContext<T>(
     },
   )
 }
+
+export interface LecturaAudit {
+  usuarioId: number
+  usuarioNombre: string
+  tabla: string
+  registroId: string
+  detalle?: unknown
+  ip?: string | null
+}
+
+/**
+ * Registra una consulta/lectura en JUBILA_AUDITORIA con OPERACION = 'R'.
+ * SQL Server no tiene triggers de SELECT, por lo que la lectura se audita
+ * desde la aplicación en los puntos de acceso relevantes (búsquedas,
+ * apertura de fichas y descarga de archivos).
+ */
+export async function registrarLectura(input: LecturaAudit): Promise<void> {
+  try {
+    const ip = input.ip ?? (await getRequestAuditContext(input.usuarioId)).ip
+    await prisma.jUBILA_AUDITORIA.create({
+      data: {
+        TABLA: input.tabla,
+        REGISTRO_ID: input.registroId,
+        OPERACION: 'R',
+        ID_USUARIO: input.usuarioId,
+        USUARIO: input.usuarioNombre,
+        IP: ip,
+        DATOS_DESPUES: input.detalle === undefined ? null : JSON.stringify(input.detalle),
+      },
+    })
+  } catch (error) {
+    // Una falla al auditar una lectura nunca debe romper la consulta.
+    console.error(
+      '[auditoria] No se pudo registrar la lectura:',
+      error instanceof Error ? error.message : error,
+    )
+  }
+}

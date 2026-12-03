@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getAuthenticatedSession } from '@/lib/auth-session'
+import { registrarLectura } from '@/lib/auditoria'
 
 type TipoDetectado = {
   mime: 'application/pdf' | 'image/jpeg' | 'image/png'
@@ -63,6 +64,7 @@ export async function GET(request: NextRequest) {
       select: {
         DATOS_ARCHIVO: true,
         NOMBRE_ARCHIVO: true,
+        ID_JUBILA: true,
       },
     })
 
@@ -76,6 +78,24 @@ export async function GET(request: NextRequest) {
     }
 
     const nombre = nombreSeguro(archivo.NOMBRE_ARCHIVO, tipo.extension)
+
+    const ip =
+      request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+      request.headers.get('x-real-ip')?.trim() ||
+      null
+    await registrarLectura({
+      usuarioId: session.userId,
+      usuarioNombre: session.username,
+      tabla: 'JUBILA_ARCHIVO_JUBILACION',
+      registroId: String(archivoId),
+      ip,
+      detalle: {
+        accion: 'descargar_archivo',
+        jubilaId: archivo.ID_JUBILA,
+        nombre: archivo.NOMBRE_ARCHIVO,
+      },
+    })
+
     return new NextResponse(archivo.DATOS_ARCHIVO, {
       status: 200,
       headers: {

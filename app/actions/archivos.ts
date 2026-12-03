@@ -1,6 +1,7 @@
 'use server'
 
 import { prisma } from '@/lib/prisma'
+import { withAuditContext, registrarLectura } from '@/lib/auditoria'
 import { revalidatePath } from 'next/cache'
 import { requireAuthenticatedSession } from '@/lib/auth-session'
 
@@ -60,7 +61,7 @@ export interface ArchivoMeta {
 
 /** Lista metadatos sin cargar los blobs. */
 export async function listarArchivos(jubilaId: number): Promise<ArchivoMeta[]> {
-  await requireAuthenticatedSession()
+  const session = await requireAuthenticatedSession()
   if (!esIdValido(jubilaId)) return []
 
   try {
@@ -81,13 +82,27 @@ export async function listarArchivos(jubilaId: number): Promise<ArchivoMeta[]> {
       },
     })
 
-    return (jubila?.ARCHIVO_JUBILACION ?? []).map((archivo) => ({
+    const archivos = (jubila?.ARCHIVO_JUBILACION ?? []).map((archivo) => ({
       id: archivo.ID_ARCHIVO,
       nombre: archivo.NOMBRE_ARCHIVO,
       tipo: archivo.TIPO_ARCHIVO,
       fechaSubida: archivo.FECHA_SUBIDA.toISOString(),
       jubilaId: archivo.ID_JUBILA,
     }))
+
+    await registrarLectura({
+      usuarioId: session.userId,
+      usuarioNombre: session.username,
+      tabla: 'JUBILA_ARCHIVO_JUBILACION',
+      registroId: String(jubilaId),
+      detalle: {
+        accion: 'listar_archivos',
+        cantidad: archivos.length,
+        archivos: archivos.map((a) => ({ id: a.id, nombre: a.nombre })),
+      },
+    })
+
+    return archivos
   } catch (error) {
     console.error('[listarArchivos] Error al consultar archivos:', error instanceof Error ? error.name : 'Error')
     return []
@@ -152,18 +167,20 @@ export async function subirArchivos(
   }
 
   try {
-    await prisma.$transaction(
-      validados.map((archivo) => prisma.aRCHIVO_JUBILACION.create({
-        data: {
-          ID_JUBILA: jubilaId,
-          NOMBRE_ARCHIVO: archivo.nombre,
-          TIPO_ARCHIVO: archivo.tipo.mime,
-          DATOS_ARCHIVO: archivo.datos,
-          FECHA_SUBIDA: new Date(),
-          USUARIO_SUBIDA: usuarioId,
-        },
-      })),
-    )
+    await withAuditContext(usuarioId, async (tx) => {
+      for (const archivo of validados) {
+        await tx.aRCHIVO_JUBILACION.create({
+          data: {
+            ID_JUBILA: jubilaId,
+            NOMBRE_ARCHIVO: archivo.nombre,
+            TIPO_ARCHIVO: archivo.tipo.mime,
+            DATOS_ARCHIVO: archivo.datos,
+            FECHA_SUBIDA: new Date(),
+            USUARIO_SUBIDA: usuarioId,
+          },
+        })
+      }
+    })
     revalidatePath('/')
     return { ok: true, subidos: validados.length, errores: [] }
   } catch (dbError) {
@@ -190,14 +207,16 @@ export async function eliminarArchivo(
     })
     if (!archivo) return { ok: false, error: 'No se pudo eliminar el archivo.' }
 
-    await prisma.aRCHIVO_JUBILACION.update({
-      where: { ID_ARCHIVO: archivo.ID_ARCHIVO },
-      data: {
-        BIT_BORRADO: true,
-        FECHA_ELIMINACION: new Date(),
-        USUARIO_ELIMINACION: usuarioId,
-      },
-    })
+    await withAuditContext(usuarioId, (tx) =>
+      tx.aRCHIVO_JUBILACION.update({
+        where: { ID_ARCHIVO: archivo.ID_ARCHIVO },
+        data: {
+          BIT_BORRADO: true,
+          FECHA_ELIMINACION: new Date(),
+          USUARIO_ELIMINACION: usuarioId,
+        },
+      })
+    )
     revalidatePath('/')
     return { ok: true }
   } catch (error) {

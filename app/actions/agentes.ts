@@ -1,7 +1,7 @@
 'use server'
 
 import { prisma } from '@/lib/prisma'
-import { withAuditContext } from '@/lib/auditoria'
+import { withAuditContext, registrarLectura } from '@/lib/auditoria'
 import { revalidatePath } from 'next/cache'
 import type { JubilacionRecord, RenovProvisoria, TrazabilidadEntry } from '@/lib/jubilaciones-data'
 import { requireAuthenticatedSession } from '@/lib/auth-session'
@@ -365,11 +365,38 @@ function combinarFilas(exactos: FilaAgente[], parciales: FilaAgente[], prioridad
  *     2do busca apellidos que empiecen con el query
  * Los resultados exactos siempre aparecen primero.
  */
+/**
+ * Registra una búsqueda en la auditoría de lecturas. Solo se registran
+ * búsquedas con texto para no llenar la tabla con la carga inicial.
+ */
+async function registrarBusquedaAgentes(
+  usuarioId: number,
+  usuarioNombre: string,
+  query: string,
+  records: JubilacionRecord[],
+): Promise<JubilacionRecord[]> {
+  if (query.trim()) {
+    await registrarLectura({
+      usuarioId,
+      usuarioNombre,
+      tabla: 'JUBILA_DATOS',
+      registroId: 'BUSQUEDA',
+      detalle: {
+        accion: 'busqueda_agentes',
+        consulta: query.trim(),
+        cantidad: records.length,
+        ids: records.map((r) => r.id),
+      },
+    })
+  }
+  return records
+}
+
 export async function searchAgentes(query: string): Promise<JubilacionRecord[]> {
   const q = query.trim()
 
   try {
-    await requireAuthenticatedSession()
+    const session = await requireAuthenticatedSession()
     if (!q) {
       const agentes = await prisma.dATOS_PERSONALES_AGENTE_JUBILA.findMany({
         where: { BIT_BORRADO: false },
@@ -377,7 +404,7 @@ export async function searchAgentes(query: string): Promise<JubilacionRecord[]> 
         orderBy: [{ APELLIDO_AGENTE: 'asc' }, { NOMBRE_AGENTE: 'asc' }],
         take: 100,
       })
-      return toRecords(agentes)
+      return registrarBusquedaAgentes(session.userId, session.username, q, toRecords(agentes))
     }
 
     const cleanNumeric = q.replace(/[\.\s-]/g, '')
@@ -391,7 +418,7 @@ export async function searchAgentes(query: string): Promise<JubilacionRecord[]> 
         include: includeClause,
         take: 50,
       })
-      if (exactos.length > 0) return toRecords(exactos)
+      if (exactos.length > 0) return registrarBusquedaAgentes(session.userId, session.username, q, toRecords(exactos))
 
       // 2º Si no encuentra exacto, busca DNIs que contengan el número ingresado
       const parciales = await prisma.dATOS_PERSONALES_AGENTE_JUBILA.findMany({
@@ -408,7 +435,7 @@ export async function searchAgentes(query: string): Promise<JubilacionRecord[]> 
         return aStarts - bStarts
       })
 
-      return toRecords(parciales)
+      return registrarBusquedaAgentes(session.userId, session.username, q, toRecords(parciales))
     } else {
       // ── Búsqueda por Apellido / Nombre ────────────────────────────────────
       // PostgreSQL LIKE distingue mayúsculas y acentos → se usa unaccent + ILIKE
@@ -426,8 +453,13 @@ export async function searchAgentes(query: string): Promise<JubilacionRecord[]> 
           include: includeClause,
         })
         const orderMap = new Map(agentesExactos.map((a) => [a.ID_DATOS_PERSONALES_AGENTE_JUBILA, a]))
-        return toRecords(
-          idsExactos.map((r) => orderMap.get(r.id)).filter((a): a is NonNullable<typeof a> => Boolean(a)),
+        return registrarBusquedaAgentes(
+          session.userId,
+          session.username,
+          q,
+          toRecords(
+            idsExactos.map((r) => orderMap.get(r.id)).filter((a): a is NonNullable<typeof a> => Boolean(a)),
+          ),
         )
       }
 
@@ -454,7 +486,7 @@ export async function searchAgentes(query: string): Promise<JubilacionRecord[]> 
         return aStarts - bStarts
       })
 
-      return toRecords(parciales)
+      return registrarBusquedaAgentes(session.userId, session.username, q, toRecords(parciales))
     }
   } catch (error) {
     logServerError('[searchAgentes] Error:', error)
@@ -475,7 +507,7 @@ export async function buscarAgentesParaGrilla(query: string): Promise<Jubilacion
   const q = query.trim()
 
   try {
-    await requireAuthenticatedSession()
+    const session = await requireAuthenticatedSession()
 
     if (!q) {
       const agentes = await prisma.dATOS_PERSONALES_AGENTE_JUBILA.findMany({
@@ -484,7 +516,7 @@ export async function buscarAgentesParaGrilla(query: string): Promise<Jubilacion
         orderBy: [{ APELLIDO_AGENTE: 'asc' }, { NOMBRE_AGENTE: 'asc' }],
         take: 100,
       })
-      return toRecords(agentes)
+      return registrarBusquedaAgentes(session.userId, session.username, q, toRecords(agentes))
     }
 
     const cleanNumeric = q.replace(/[\.\s-]/g, '')
@@ -511,7 +543,7 @@ export async function buscarAgentesParaGrilla(query: string): Promise<Jubilacion
         if (dni === cleanNumeric) return 0
         return dni.startsWith(cleanNumeric) ? 1 : 2
       })
-      return toRecords(filas)
+      return registrarBusquedaAgentes(session.userId, session.username, q, toRecords(filas))
     }
 
     // ── Búsqueda por Apellido / Nombre ──────────────────────────────────────
@@ -565,7 +597,7 @@ export async function buscarAgentesParaGrilla(query: string): Promise<Jubilacion
       if (nombre.startsWith(qNorm)) return 2
       return 3
     })
-    return toRecords(filas)
+    return registrarBusquedaAgentes(session.userId, session.username, q, toRecords(filas))
   } catch (error) {
     logServerError('[buscarAgentesParaGrilla] Error:', error)
     throw new Error('Error al buscar agentes en la base de datos.')
@@ -579,7 +611,7 @@ export async function buscarAgentesParaGrilla(query: string): Promise<Jubilacion
  */
 export async function getLastRecord(): Promise<JubilacionRecord | null> {
   try {
-    await requireAuthenticatedSession()
+    const session = await requireAuthenticatedSession()
     // Intentar obtener el último JUBILA activo
     const lastJubila = await prisma.jUBILA.findFirst({
       where: {
@@ -608,7 +640,15 @@ export async function getLastRecord(): Promise<JubilacionRecord | null> {
     })
 
     if (lastJubila) {
-      return mapJubilaToRecord(lastJubila)
+      const record = mapJubilaToRecord(lastJubila)
+      await registrarLectura({
+        usuarioId: session.userId,
+        usuarioNombre: session.username,
+        tabla: 'JUBILA_DATOS',
+        registroId: String(lastJubila.ID_JUBILA),
+        detalle: { accion: 'carga_inicial', tipo: 'jubilacion' },
+      })
+      return record
     }
 
     // Si no hay JUBILA, devolver el último agente de datos personales
@@ -618,7 +658,15 @@ export async function getLastRecord(): Promise<JubilacionRecord | null> {
       include: { CARRERA_ADMINISTRATIVA: true },
     })
     if (lastAgente) {
-      return mapAgenteToRecord(lastAgente)
+      const record = mapAgenteToRecord(lastAgente)
+      await registrarLectura({
+        usuarioId: session.userId,
+        usuarioNombre: session.username,
+        tabla: 'COMUN_DATOS_PERSONALES_AGENTE_JUBILA',
+        registroId: `agente-${lastAgente.ID_DATOS_PERSONALES_AGENTE_JUBILA}`,
+        detalle: { accion: 'carga_inicial', tipo: 'agente' },
+      })
+      return record
     }
 
     return null
@@ -630,9 +678,16 @@ export async function getLastRecord(): Promise<JubilacionRecord | null> {
 
 export async function getJubilaById(id: string): Promise<JubilacionRecord | null> {
   try {
-    await requireAuthenticatedSession()
+    const session = await requireAuthenticatedSession()
     const jubila = await fetchJubilaById(Number(id))
     if (!jubila || jubila.BIT_BORRADO) return null
+    await registrarLectura({
+      usuarioId: session.userId,
+      usuarioNombre: session.username,
+      tabla: 'JUBILA_DATOS',
+      registroId: String(jubila.ID_JUBILA),
+      detalle: { accion: 'consulta_agente' },
+    })
     return mapJubilaToRecord(jubila)
   } catch (error) {
     logServerError('[getJubilaById] Error:', error)
