@@ -1269,7 +1269,7 @@ if (!selected.programa?.trim()) missing.push('• Programa')
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.nativeEvent.isComposing) handleSearchAndLoad()
                 }}
-                className="pl-9 pr-4 py-2 w-full rounded-lg border border-slate-200 bg-white text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-[#1e3a8a] transition"
+                className="pl-9 pr-4 py-2 w-full rounded-lg border border-slate-200 bg-white text-sm font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-[#1e3a8a] transition"
               />
             </div>
             <button
@@ -1492,8 +1492,8 @@ if (!selected.programa?.trim()) missing.push('• Programa')
                         readOnly={ro}
                         placeholder="Número de teléfono"
                         autoComplete="off"
-                        className={`flex-1 min-w-0 rounded-md border border-slate-200 px-2.5 py-1.5 text-sm placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-[#1e3a8a] transition ${
-                          ro ? 'bg-slate-50 text-slate-500 cursor-default' : 'bg-white text-slate-800'
+                        className={`flex-1 min-w-0 rounded-md border border-slate-200 px-2.5 py-1.5 text-sm font-bold placeholder:font-normal placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-[#1e3a8a] transition ${
+                          ro ? 'bg-slate-50 text-slate-500 cursor-default' : 'bg-white text-slate-900'
                         }`}
                       />
                       {selected.telefono && (
@@ -1746,10 +1746,10 @@ if (!selected.programa?.trim()) missing.push('• Programa')
                                     }
                                     title={cellErr ?? undefined}
                                     autoComplete="off"
-                                    className={`w-full rounded border px-2 py-1 text-xs transition min-w-[90px] ${
+                                    className={`w-full rounded border px-2 py-1 text-xs font-semibold transition min-w-[90px] placeholder:font-normal ${
                                       cellErr
                                         ? 'border-rose-500 bg-rose-50/40 text-rose-900 focus:outline-none focus:ring-1 focus:ring-rose-300 focus:border-rose-600'
-                                        : 'border-slate-200 bg-white text-slate-700 placeholder:text-slate-300 focus:outline-none focus:ring-1 focus:ring-blue-200 focus:border-[#1e3a8a]'
+                                        : 'border-slate-200 bg-white text-slate-900 placeholder:text-slate-300 focus:outline-none focus:ring-1 focus:ring-blue-200 focus:border-[#1e3a8a]'
                                     } ${
                                       roJubila ? 'bg-slate-50 text-slate-500 cursor-default' : ''
                                     }`}
@@ -1823,7 +1823,7 @@ if (!selected.programa?.trim()) missing.push('• Programa')
                     readOnly={roJubila}
                     rows={3}
                     placeholder="Observaciones de pasividad..."
-                    className={`rounded-md border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-[#1e3a8a] transition resize-none leading-relaxed ${
+                    className={`rounded-md border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-[#1e3a8a] transition resize-none leading-relaxed ${
                       roJubila ? 'bg-slate-50 text-slate-500 cursor-default' : ''
                     }`}
                   />
@@ -1881,7 +1881,7 @@ if (!selected.programa?.trim()) missing.push('• Programa')
                     readOnly={roJubila}
                     rows={5}
                     placeholder="Ingrese observaciones del sistema..."
-                    className={`rounded-md border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-[#1e3a8a] transition resize-none leading-relaxed font-mono ${
+                    className={`rounded-md border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-[#1e3a8a] transition resize-none leading-relaxed font-mono ${
                       roJubila ? 'bg-slate-50 text-slate-500 cursor-default' : ''
                     }`}
                   />

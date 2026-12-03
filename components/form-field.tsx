@@ -96,10 +96,10 @@ export function FormField({
         title={dateError ?? undefined}
         autoComplete="off"
         className={cn(
-          'rounded-md border bg-white px-2.5 py-1.5 text-sm transition',
+          'rounded-md border bg-white px-2.5 py-1.5 text-sm font-bold transition placeholder:font-normal',
           dateError
             ? 'border-rose-500 bg-rose-50/40 text-rose-900 placeholder:text-rose-300 focus:outline-none focus:ring-2 focus:ring-rose-200 focus:border-rose-600'
-            : 'border-slate-200 text-slate-800 placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-[#1e3a8a]',
+            : 'border-slate-200 text-slate-900 placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-[#1e3a8a]',
           readOnly && 'bg-slate-50 text-slate-500 cursor-default',
           small ? 'text-xs py-1' : 'text-sm'
         )}
@@ -129,9 +129,9 @@ export function SelectField({ label, value, onChange, options, className, disabl
         onChange={(e) => onChange?.(e.target.value)}
         disabled={disabled}
         className={cn(
-          'rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-[#1e3a8a] transition cursor-pointer',
+          'rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-[#1e3a8a] transition cursor-pointer',
           disabled && 'bg-slate-50 text-slate-500 cursor-default',
-          !value && 'text-slate-400'
+          !value ? 'text-slate-400 font-normal' : 'text-slate-900 font-bold'
         )}
       >
         {placeholder && (
@@ -171,7 +171,7 @@ export function BadgeField({ label, value, color = 'blue', className }: BadgeFie
       </label>
       <div
         className={cn(
-          'rounded-md border px-2.5 py-1.5 text-sm font-semibold text-center',
+          'rounded-md border px-2.5 py-1.5 text-sm font-bold text-center',
           colorMap[color]
         )}
       >
