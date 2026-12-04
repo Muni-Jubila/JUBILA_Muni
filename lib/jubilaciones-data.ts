@@ -89,6 +89,7 @@ export const CAUSA_BAJA_OPTIONS = [
   { value: '16', label: 'Renuncia por razones particulares' },
   { value: '17', label: 'Fallecimiento' },
   { value: '18', label: 'Jubilación Anses' },
+  { value: '19', label: 'Otra' },
 ]
 
 // Causa de baja que muestra el bloque de Renovaciones Provisorias
@@ -123,6 +124,7 @@ export const BOTONES_POR_CAUSA_BAJA: Record<string, BtnExtra[]> = {
   '16': [{ label: 'Renuncia', icon: 'printer', action: 'renuncia' }, { label: 'Pase Repartición RRP', icon: 'send', action: 'pase-reparticion-rrp' }],
   '17': [],
   '18': [{ label: 'Renuncia', icon: 'printer', action: 'renuncia' }, { label: 'Pase Repartición', icon: 'send', action: 'pase-reparticion' }],
+  '19': [],
 }
 
 // Causas de baja "activas" (agente activo = verde en header)
