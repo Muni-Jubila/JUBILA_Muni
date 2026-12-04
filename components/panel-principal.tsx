@@ -4,7 +4,7 @@ import { useState, useRef, useCallback, useEffect } from 'react'
 import {
   Search, UserCircle, Pencil, Save, FileText, Upload,
   Printer, Send, Archive, CheckSquare, GitBranch, X, CheckCircle2,
-  Loader2, AlertCircle, AlertTriangle, MessageSquare, Users,
+  Loader2, AlertCircle, AlertTriangle, MessageSquare, Users, Download,
 } from 'lucide-react'
 import {
   CAUSA_BAJA_OPTIONS,
@@ -662,6 +662,50 @@ export default function PanelPrincipal({ externalDni, onExternalDniConsumed }: P
 
   // ── Generación de PDFs PAV ───────────────────────────────────────────────
   const [loadingPAV, setLoadingPAV] = useState<string | null>(null)
+  const [previewPdf, setPreviewPdf] = useState<{ url: string; filename: string } | null>(null)
+  const [previewReady, setPreviewReady] = useState(false)
+  const previewIframeRef = useRef<HTMLIFrameElement>(null)
+
+  // Libera el blob anterior al cerrar o reemplazar la vista previa.
+  useEffect(() => {
+    const url = previewPdf?.url
+    return () => {
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [previewPdf])
+
+  // Fallback: si el visor PDF no dispara onLoad, habilitamos Imprimir igual.
+  useEffect(() => {
+    if (!previewPdf || previewReady) return
+    const timer = setTimeout(() => setPreviewReady(true), 2000)
+    return () => clearTimeout(timer)
+  }, [previewPdf, previewReady])
+
+  const cerrarPreview = () => {
+    setPreviewPdf(null)
+    setPreviewReady(false)
+  }
+
+  const descargarPreview = () => {
+    if (!previewPdf) return
+    const link = document.createElement('a')
+    link.href = previewPdf.url
+    link.download = previewPdf.filename
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+  }
+
+  const imprimirPreview = () => {
+    const iframe = previewIframeRef.current
+    if (!iframe || !previewPdf) return
+    try {
+      iframe.contentWindow?.focus()
+      iframe.contentWindow?.print()
+    } catch {
+      window.open(previewPdf.url, '_blank', 'noopener,noreferrer')
+    }
+  }
 
   const handlePAVGenerate = async (action: string) => {
     if (!selected) return
@@ -802,14 +846,8 @@ if (!selected.programa?.trim()) missing.push('• Programa')
       }
       const blob = await pdf(doc as any).toBlob()
       const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = filename
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-      URL.revokeObjectURL(url)
-      alert('¡Formulario generado y descargado con éxito en formato PDF!')
+      setPreviewReady(false)
+      setPreviewPdf({ url, filename })
     } catch (err) {
       console.error('Error generating PDF:', err)
       alert('Hubo un error al generar el PDF. Por favor intente nuevamente.')
@@ -961,6 +999,58 @@ if (!selected.programa?.trim()) missing.push('• Programa')
                 >
                   Cerrar
                 </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ── Vista previa de formulario PDF ─────────────────────────────────── */}
+        {previewPdf && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+            <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-5xl h-[90vh] flex flex-col overflow-hidden">
+              <div className="flex flex-wrap items-center gap-2 px-5 py-3 bg-[#1e3a8a]">
+                <FileText className="w-4 h-4 text-white flex-shrink-0" />
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-white">Vista previa del formulario</h3>
+                  <p className="text-[11px] text-blue-200 font-mono truncate">{previewPdf.filename}</p>
+                </div>
+                <div className="ml-auto flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={imprimirPreview}
+                    disabled={!previewReady}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-[#1e3a8a] text-xs font-bold hover:bg-blue-50 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    Imprimir
+                  </button>
+                  <button
+                    type="button"
+                    onClick={descargarPreview}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Descargar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={cerrarPreview}
+                    className="text-white/80 hover:text-white p-1.5 rounded hover:bg-white/10 transition"
+                    aria-label="Cerrar vista previa"
+                    title="Cerrar"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+              <div className="flex-1 bg-slate-200">
+                <iframe
+                  ref={previewIframeRef}
+                  src={previewPdf.url}
+                  title={previewPdf.filename}
+                  className="w-full h-full border-0"
+                  onLoad={() => setPreviewReady(true)}
+                />
               </div>
             </div>
           </div>
