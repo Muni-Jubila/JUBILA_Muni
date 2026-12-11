@@ -490,7 +490,7 @@ export const PaseReparticion = ({ data }: { data: PAVData }) => {
 
         {/* Párrafo principal con datos del agente */}
         <Text style={[styles.bodyText, styles.paragraph, { textAlign: 'justify', fontSize: 10, lineHeight: 1.55, marginBottom: 18 }]}>
-          <Text style={styles.bold}>{data.nombreCompleto}</Text> Cuil   N°   {<Text style={styles.bold}>{data.cuil || ''}</Text>} Cargo {<Text style={styles.bold}>{data.cargo || ''}</Text>} dependiente de la {<Text style={styles.bold}>{data.programa || ''}</Text>} para acogerse a los beneficios de la NOTIF.CED. o iniciar JUB. aun sin JNR. a partir de la fecha {<Text style={styles.bold}>{data.fBaja || ''}</Text>}, conforme a la que fuera otorgada por Resolución N° {<Text style={styles.bold}>{data.nroResRenCaja || ''}</Text>}, la que se tramitó por Expte. N° {<Text style={styles.bold}>{data.jNroExpCaja || ''}</Text>} de la Caja de Jubilaciones, Pensiones y Retiros de Córdoba.
+          <Text style={styles.bold}>{data.nombreCompleto}</Text> Cuil   N°   {<Text style={styles.bold}>{data.cuil || ''}</Text>} Cargo {<Text style={styles.bold}>{data.cargo || ''}</Text>} dependiente de la {<Text style={styles.bold}>{data.programa || ''}</Text>} para acogerse a los beneficios de la <Text style={styles.bold}>{data.causaBaja || 'Jubilación'}</Text> a partir de la fecha {<Text style={styles.bold}>{data.fBaja || ''}</Text>}, conforme a la que fuera otorgada por Resolución N° {<Text style={styles.bold}>{data.nroResRenCaja || ''}</Text>}, la que se tramitó por Expte. N° {<Text style={styles.bold}>{data.jNroExpCaja || ''}</Text>} de la Caja de Jubilaciones, Pensiones y Retiros de Córdoba.
         </Text>
 
         {/* Se informa */}
