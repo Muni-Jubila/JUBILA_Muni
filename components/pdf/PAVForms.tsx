@@ -225,13 +225,13 @@ export const PavPaseSecretaria = ({ data }: { data: PAVData }) => (
 
       {/* Párrafo 2 */}
       <Text style={[styles.bodyText, styles.paragraph, { marginTop: 18, textAlign: 'justify', fontSize: 10, lineHeight: 1.55 }]}>
-        Que, a los fines de la prosecución del trámite, corresponde REMITIR las presentes actuaciones a la DIRECCION GENERAL DE COORDINACIÓN Y SUMARIOS, a efectos de que se informe si el agente detallado ut supra registra sumario administrativo pendiente.
+        Que, a los fines de la prosecución del trámite, corresponde REMITIR las presentes actuaciones a la DIRECCIÓN GENERAL DE COORDINACIÓN Y SUMARIOS, a efectos de que se informe si el agente detallado ut supra registra sumario administrativo pendiente.
       </Text>
 
       {/* Párrafo 3 */}
       <Text style={[styles.bodyText, styles.paragraph, { marginTop: 18, textAlign: 'justify', fontSize: 10, lineHeight: 1.55 }]}>
         Cumplido lo requerido precedentemente, deberán remitirse las actuaciones a{' '}
-        <Text style={styles.bold}>{data.secretaria || 'SECRETARIA'}</Text> a los fines de que se complete debidamente el formulario obrante a fs. 02 por la autoridad a cargo, requisito indispensable para la continuidad del trámite.
+        <Text style={styles.bold}>{data.secretaria || 'SECRETARÍA'}</Text> a los fines de que se complete debidamente el formulario obrante a fs. 02 por la autoridad a cargo, requisito indispensable para la continuidad del trámite.
       </Text>
 
       {/* Hecho, vuelva */}
@@ -330,11 +330,11 @@ export const PavSolicitud = ({ data }: { data: PAVData }) => {
           </Text>
 
           <Text style={{ fontSize: 9, marginTop: 12, fontFamily: 'Helvetica-Bold' }}>
-            FECHA DE RECEPCION DE SOLICITUD: ------------------------------------------------------------------
+            FECHA DE RECEPCIÓN DE SOLICITUD: ------------------------------------------------------------------
           </Text>
 
           <Text style={{ fontSize: 9, marginTop: 12, fontFamily: 'Helvetica-Bold' }}>
-            FIRMA Y ACLARACION: ------------------------------------------------------------------
+            FIRMA Y ACLARACIÓN: ------------------------------------------------------------------
           </Text>
         </View>
 
@@ -380,7 +380,7 @@ export const PavPaseArchivo = ({ data }: { data: PAVData }) => {
         <Text style={[styles.bodyText, styles.paragraph, { textAlign: 'justify', fontSize: 10, lineHeight: 1.55 }]}>
           Atento a lo manifestado por el agente{' '}
           <Text style={styles.bold}>{data.nombreCompleto}</Text> -{' '}
-          <Text style={styles.bold}>{data.dni}</Text>, PASE las presentes actuaciones a la SUBDIRECCION DE ATENCION PRESENCIAL para su ARCHIVO.
+          <Text style={styles.bold}>{data.dni}</Text>, PASE las presentes actuaciones a la SUBDIRECCIÓN DE ATENCIÓN PRESENCIAL para su ARCHIVO.
         </Text>
 
         {/* Pie de página institucional */}
@@ -578,7 +578,7 @@ export const RenunciaRazonesParticulares = ({ data }: { data: PAVData }) => {
 
         {/* Párrafo final */}
         <Text style={[styles.bodyText, styles.paragraph, { marginTop: 14, textAlign: 'justify', fontSize: 10, lineHeight: 1.55 }]}>
-          Que la renuncia corresponde aceptarla a partir de la fecha mencionada ut supra y en el estado de las presentes actuaciones PASEN las mismas al Dirección General de ART y Control Legal para Control Técnico de legalidad.
+          Que la renuncia corresponde aceptarla a partir de la fecha mencionada ut supra y en el estado de las presentes actuaciones PASEN las mismas a la Dirección General de ART y Control Legal para Control Técnico de legalidad.
         </Text>
 
         {/* Atentamente */}
@@ -771,7 +771,7 @@ export const InvalidesProvisoria = ({ data }: { data: PAVData }) => {
 
         {/* Párrafo final */}
         <Text style={[styles.bodyText, styles.paragraph, { marginTop: 14, textAlign: 'justify', fontSize: 10, lineHeight: 1.55 }]}>
-          Que la renuncia corresponde aceptarla a partir de la fecha mencionada ut supra y en el estado de las presentes actuaciones PASEN al Dirección General de ART y Control Legal para Control Técnico de legalidad.
+          Que la renuncia corresponde aceptarla a partir de la fecha mencionada ut supra y en el estado de las presentes actuaciones PASEN a la Dirección General de ART y Control Legal para Control Técnico de legalidad.
         </Text>
 
         {/* Atentamente */}
