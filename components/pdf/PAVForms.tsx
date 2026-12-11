@@ -753,7 +753,7 @@ export const InvalidesProvisoria = ({ data }: { data: PAVData }) => {
         {/* Párrafo resolución caja */}
         <Text style={[styles.bodyText, styles.paragraph, { textAlign: 'justify', fontSize: 10, lineHeight: 1.55, marginBottom: 14 }]}>
           Que mediante Resolución Serie &quot;A&quot; Nº:{' '}
-          <Text style={styles.bold}>{data.nroResRenCaja || ''}</Text>, de fecha 27 de julio de 2026 dictada por la Caja de Jubilaciones, Pensiones y Retiros de Córdoba mediante Expediente Nº J-{' '}
+          <Text style={styles.bold}>{data.nroResRenCaja || ''}</Text> dictada por la Caja de Jubilaciones, Pensiones y Retiros de Córdoba mediante Expediente Nº J-{' '}
           <Text style={styles.bold}>{data.jNroExpCaja || ''}</Text>, deberá aceptarse la RENUNCIA a los fines de acogerse al Beneficio de la JUBILACIÓN POR INVALIDEZ EN FORMA PROVISORIA a partir del{' '}
           <Text style={styles.bold}>{data.fechaDesdeProv || ''}</Text> y cuyo vencimiento operará con fecha{' '}
           <Text style={styles.bold}>{data.fechaHastaProv || ''}</Text>.
