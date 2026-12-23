@@ -1,6 +1,6 @@
 import 'server-only'
 import { createHmac, randomBytes, timingSafeEqual } from 'crypto'
-import { cookies } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { prisma } from '@/lib/prisma'
 
 const SESSION_COOKIE = 'jubila_session'
@@ -38,9 +38,14 @@ export async function setSessionCookie(sessionId: number): Promise<void> {
   const nonce = randomBytes(16).toString('hex')
   const payload = `${sessionId}.${Date.now()}.${nonce}`
   const cookieStore = await cookies()
+  // En HTTPS (Cloudflare/Serveo) la cookie va Secure. En la intranet por HTTP
+  // debe ir sin Secure o el navegador no la envía y la sesión no persiste.
+  const headerStore = await headers()
+  const proto = headerStore.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase()
+  const secure = proto === 'https'
   cookieStore.set(SESSION_COOKIE, `${payload}.${sign(payload)}`, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure,
     sameSite: 'lax',
     path: '/',
     maxAge: SESSION_IDLE_SECONDS,
